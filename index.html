@@ -245,7 +245,7 @@ body.has-act { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 200px); }
     </div>
     <p class="hint" id="trainmsg" aria-live="polite"></p>
   </section>
-  <p class="ver">베타 테스트 버전 0.13.1 (2026-12-10) · 자동 측정은 시험 단계라, 중요한 값은 확대해서 확인한 뒤 저장하세요.</p>
+  <p class="ver">베타 테스트 버전 0.14 (2026-12-10) · 자동 측정은 시험 단계라, 중요한 값은 확대해서 확인한 뒤 저장하세요.</p>
   </section>
 
 
@@ -621,9 +621,21 @@ body.has-act { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 200px); }
         <label class="filebtn primary" for="qphoto">카메라로 찍기
           <input id="qphoto" type="file" accept="image/*" capture="environment">
         </label>
-        <label class="filebtn" for="qgallery">갤러리에서 고르기
-          <input id="qgallery" type="file" accept="image/*">
+        <label class="filebtn" for="qgallery">사진 고르기 (여러 장 가능)
+          <input id="qgallery" type="file" accept="image/*" multiple>
         </label>
+      </div>
+      <div class="card" id="qbatch" hidden>
+        <h2>여러 장 한꺼번에 재기</h2>
+        <p class="hint" id="qbatchinfo"></p>
+        <label class="check"><input type="checkbox" id="qbatchname" checked> 사진 파일 이름을 자원번호로 쓰기</label>
+        <div class="row">
+          <button id="qbatchrun" class="primary" type="button">모두 재고 저장</button>
+          <button id="qbatchstop" type="button" hidden>멈추기</button>
+          <button id="qbatchcancel" type="button">여러 장 취소</button>
+        </div>
+        <p class="hint" id="qbatchmsg" aria-live="polite"></p>
+        <div class="log" id="qbatchlog"></div>
       </div>
       <p class="hint" id="qstatus">종자를 서로 떨어지게 펼쳐 찍은 사진을 고르세요. 사진은 이 폰 안에서만 처리돼요.</p>
       <div class="seg tools" role="group" aria-label="탭 동작">
@@ -799,7 +811,7 @@ body.has-act { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 200px); }
 <script>
 // ---- 0.12 training data: photo + final points kept on this phone (IndexedDB), sent only as a zip the user shares ----
 window.TrainStore = (function () {
-  const DB = 'pgbl-train', OS = 'items', ON = 'rice-train-on', VER = '0.13.1';
+  const DB = 'pgbl-train', OS = 'items', ON = 'rice-train-on', VER = '0.14';
   let dbp = null;
   function db() {
     if (!dbp) dbp = new Promise((res, rej) => {
@@ -958,7 +970,8 @@ window.TrainStore = (function () {
     if (!c) { sh.hidden = true; document.body.classList.remove('has-act'); return; }
     sh.hidden = false; document.body.classList.add('has-act');
     const v = $(c.val), a = $(c.acc), r = $(c.rep);
-    $('actval').textContent = v ? (v.textContent.trim() || '–') : '–';
+    const vt = v ? (v.textContent.trim() || '–') : '–', vm = vt.match(/^[-+]?[\d.,]+\s*°?/);
+    $('actval').textContent = vm ? vm[0].trim() : vt;
     $('actlab').textContent = c.lab;
     $('actid').textContent = ((a && a.value.trim()) || '자원번호 없음') + ' · 반복 ' + ((r && r.value) || '1');
     const sv = $(c.save); $('actsave').disabled = !!(sv && sv.disabled);
@@ -982,8 +995,8 @@ window.TrainStore = (function () {
 <script>
 // Accession number + repeat: repeat goes up by one on every save, back to 1 when the accession changes.
 function keepTrain(img, lab, say, base) {
-  if (!(window.TrainStore && TrainStore.on() && img)) return;
-  TrainStore.add(img, lab).then(r => { if (r) say(base + (r.ok ? ' 사진과 좌표도 학습 자료로 보관했어요.' : ' (학습 자료는 보관 못 함: ' + r.why + ')')); });
+  if (!(window.TrainStore && TrainStore.on() && img)) return Promise.resolve(null);
+  return TrainStore.add(img, lab).then(r => { if (r && say) say(base + (r.ok ? ' 사진과 좌표도 학습 자료로 보관했어요.' : ' (학습 자료는 보관 못 함: ' + r.why + ')')); return r; });
 }
 function setupIds(acc, rep, key) {
   try { const v = JSON.parse(localStorage.getItem(key) || 'null'); if (v) { acc.value = v.acc || ''; rep.value = v.rep || 1; } } catch (e) {}
@@ -2957,6 +2970,7 @@ function classifyGrains(grains, pxPerMm, o) {
     { h: '면적', csvh: '면적평균mm2', show: r => f2(r.area), num: true, csv: r => r.area.toFixed(3) },
     { h: '1cm 픽셀', csvh: '1cm픽셀', show: r => r.pxPerCm.toFixed(1), num: true, csv: r => r.pxPerCm.toFixed(1) },
     { h: '메모', show: r => r.label || '' },
+    { h: '사진', csvh: '사진파일', show: r => r.file || '' },
     { h: '시각', csvh: '날짜시각', show: r => r.time, csv: r => r.date }
   ], '저장한 립형이 여기에 쌓여요.');
 
@@ -3003,8 +3017,8 @@ function classifyGrains(grains, pxPerMm, o) {
     return { side: (sw + sh) / 2, box: [bx0 + xa, by0 + ya, bx1 + xa + 1, by1 + ya + 1] };
   }
 
-  function analyse() {
-    if (!V.data || !bg) return;
+  function analyse(after) {
+    if (!V.data || !bg) { if (after) after(false); return; }
     busy = true; $('qstatus').textContent = '낟알을 찾는 중이에요…';
     setTimeout(() => {
       try {
@@ -3016,6 +3030,7 @@ function classifyGrains(grains, pxPerMm, o) {
         if (!res) $('qstatus').textContent = '범위가 너무 작아요.'; else if (!$('qstatus').textContent.startsWith('앞 사진')) $('qstatus').textContent = '다 쟀어요. 잘못 잡힌 것은 "낟알 빼기"로 탭해서 빼세요.';
       } catch (e) { $('qstatus').textContent = '계산 중 문제가 생겼어요. 범위나 배경을 다시 지정해 보세요.'; }
       busy = false; draw();
+      if (after) after(!!res);
     }, 30);
   }
   // objects shown and measured: the found objects, with stuck groups replaced by their pieces when splitting is on
@@ -3093,8 +3108,20 @@ function classifyGrains(grains, pxPerMm, o) {
       for (const p of twoPts) { c.beginPath(); c.arc(p.x, p.y, u, 0, Math.PI * 2); c.fill(); } }
   }
 
+  let queue = [], running = false, stopReq = false;
+  const stem = n => n.replace(/\.[^.]+$/, '');
   function onPhoto(ev) {
-    const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
+    const files = ev.target.files ? Array.from(ev.target.files) : []; ev.target.value = ''; if (!files.length) return;
+    if (running) return;
+    if (files.length > 1) {
+      files.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
+      queue = files; $('qbatch').hidden = false; $('qbatchlog').innerHTML = ''; $('qbatchmsg').textContent = '';
+      $('qbatchinfo').textContent = '사진 ' + files.length + '장을 골랐어요. 첫 사진(' + files[0].name + ')에서 ① 범위 ② 배경 ③ 1cm를 지정하고, 잘못 잡힌 낟알을 고친 뒤 "모두 재고 저장"을 누르세요. 나머지 ' + (files.length - 1) + '장은 같은 범위·배경 위치·1cm로 재요. 크기가 다른 사진은 건너뛰어요.';
+      if ($('qbatchname').checked) { $('qacc').value = stem(files[0].name).slice(0, 40); $('qacc').dispatchEvent(new Event('input', { bubbles: true })); $('qacc').dispatchEvent(new Event('change', { bubbles: true })); }
+    } else { queue = []; $('qbatch').hidden = true; }
+    loadFile(files[0]);
+  }
+  function loadFile(f, after) {
     V.load(f, () => {
       res = null; cls = null; dropped = new Set(); warn(''); roiPts = []; addPts = []; fileName = f.name;
       // same photo size = same camera set-up: keep the region, the background spot and the 1 cm scale
@@ -3105,10 +3132,10 @@ function classifyGrains(grains, pxPerMm, o) {
       if (!$('qlabel').value) $('qlabel').value = f.name.replace(/\.[^.]+$/, '').slice(0, 40);
       showScale(); draw();
       if (same && bgPt) {
-        bg = rgbAt(bgPt.x, bgPt.y, 4); setTool('drop'); analyse();
+        bg = rgbAt(bgPt.x, bgPt.y, 4); setTool('drop'); analyse(after);
         $('qstatus').textContent = '앞 사진과 같은 범위·배경 위치·1cm로 바로 쟀어요. 다르면 다시 지정하세요.';
-      } else { $('qstatus').textContent = '범위 → 배경 → 1cm 순서로 지정하세요.'; setTool('roi'); }
-    }, () => { $('qstatus').textContent = '이 사진 형식을 열 수 없어요. JPG나 PNG로 다시 골라 주세요.'; });
+      } else { $('qstatus').textContent = '범위 → 배경 → 1cm 순서로 지정하세요.'; setTool('roi'); if (after) after(false); }
+    }, () => { $('qstatus').textContent = '이 사진 형식을 열 수 없어요. JPG나 PNG로 다시 골라 주세요.'; if (after) after(false); });
   }
   $('qphoto').addEventListener('change', onPhoto);
   $('qgallery').addEventListener('change', onPhoto);
@@ -3158,10 +3185,11 @@ function classifyGrains(grains, pxPerMm, o) {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(csv).then(() => log.msg('낟알 ' + rows.length + '개의 값을 복사했어요.'), () => log.msg('복사가 막혀 있어요.'));
     else log.msg('복사가 막혀 있어요.');
   });
-  $('qsave').addEventListener('click', () => {
-    if (!res || !res.stats) { log.msg(!res ? '먼저 사진을 분석하세요.' : '1cm를 지정해야 저장할 수 있어요.'); return; }
+  $('qsave').addEventListener('click', () => { saveRecord(); });
+  function saveRecord(quiet) {
+    if (!res || !res.stats) { if (!quiet) log.msg(!res ? '먼저 사진을 분석하세요.' : '1cm를 지정해야 저장할 수 있어요.'); return null; }
     const id = ids.get(), d = new Date();
-    const ok = log.add(Object.assign({ acc: id.acc, rep: id.rep, pxPerCm, filter: Object.assign({}, F), label: $('qlabel').value.trim(), date: stamp(d),
+    const ok = log.add(Object.assign({ acc: id.acc, rep: id.rep, pxPerCm, filter: Object.assign({}, F), file: fileName, label: $('qlabel').value.trim(), date: stamp(d),
       time: d.toLocaleDateString('ko-KR', { month: '2-digit', day: '2-digit' }) + ' ' + d.toTimeString().slice(0, 5) }, res.stats));
     const said = ok ? '저장했어요 (' + (id.acc || '자원번호 없음') + ' 반복 ' + id.rep + ').' : '저장이 막혀 있어 앱을 닫으면 기록이 사라져요.';
     log.msg(said);
@@ -3172,7 +3200,7 @@ function classifyGrains(grains, pxPerMm, o) {
         if (g.kind === 'single') { o.feret_mm = +(g.feret / pxmm).toFixed(4); o.minferet_mm = +(g.minFeret / pxmm).toFixed(4); o.area_mm2 = +(g.area / pxmm / pxmm).toFixed(4); }
         o.hull = g.hull.map(q => [R1(q[0]), R1(q[1])]);
         return o; }).concat(addPts.map(a => ({ x: R1(a.x), y: R1(a.y), src: 'added', kind: 'added', count: 1 })));
-      keepTrain(V.img, {
+      const LAB = {
         tool: 'grain_shape_batch', source_file: fileName, acc: id.acc, rep: id.rep, date: stamp(d), memo: $('qlabel').value.trim(),
         value: { count: res.stats.n, measured: res.stats.nm, length_mm: res.stats.len, width_mm: res.stats.wid, ratio: res.stats.ratio },
         total: res.stats.n, definition: 'Feret / MinFeret; hull = convex hull of each object',
@@ -3182,10 +3210,53 @@ function classifyGrains(grains, pxPerMm, o) {
         n_edited: dropped.size + addPts.length,
         before: { note: 'objects as first found and classified', points: (res.before || []).map(g => ({ x: R1(g.x), y: R1(g.y), kind: g.kind, count: g.count || 0 })) },
         after: { points: fin }
-      }, log.msg, said);
+      };
+      var kp = keepTrain(V.img, LAB, quiet ? null : log.msg, said);
     }
     ids.advance(); $('qlabel').value = '';
+    return { ok, stats: res.stats, acc: id.acc, rep: id.rep, file: fileName, kp: kp || Promise.resolve(null) };
+  }
+
+  function batchRow(r) {
+    const tr = document.createElement('tr');
+    [r.file, r.acc || '', r.n == null ? '' : r.n, r.nm == null ? '' : r.nm, r.len == null ? '' : r.len.toFixed(2), r.wid == null ? '' : r.wid.toFixed(2), r.note || ''].forEach((v, i) => {
+      const td = document.createElement('td'); td.textContent = String(v); if (i >= 2 && i <= 5) td.className = 'num'; tr.appendChild(td); });
+    let tb = $('qbatchlog').querySelector('tbody');
+    if (!tb) { $('qbatchlog').innerHTML = '<table><thead><tr><th>사진</th><th>자원번호</th><th>낟알 수</th><th>잰 낟알</th><th>립장</th><th>립폭</th><th>비고</th></tr></thead><tbody></tbody></table>'; tb = $('qbatchlog').querySelector('tbody'); }
+    tb.appendChild(tr);
+  }
+  const setAcc = f => { if ($('qbatchname').checked) { $('qacc').value = stem(f.name).slice(0, 40); $('qacc').dispatchEvent(new Event('input', { bubbles: true })); $('qacc').dispatchEvent(new Event('change', { bubbles: true })); } };
+  $('qbatchrun').addEventListener('click', async () => {
+    if (running || !queue.length) return;
+    if (!res || !res.stats) { $('qbatchmsg').textContent = '먼저 첫 사진에서 범위·배경·1cm를 지정해 주세요.'; return; }
+    running = true; stopReq = false; $('qbatchrun').disabled = true; $('qbatchstop').hidden = false; $('qbatchcancel').disabled = true;
+    const size0 = V.W + 'x' + V.H; let done = 0, skip = 0;
+    for (let i = 0; i < queue.length; i++) {
+      if (stopReq) break;
+      const f = queue[i];
+      $('qbatchmsg').textContent = (i + 1) + ' / ' + queue.length + ' 처리 중… ' + f.name;
+      if (i > 0) {
+        setAcc(f); $('qlabel').value = '';
+        const keep = { roi, bg, bgPt, squares: squares.slice(), twoPts: twoPts.slice(), pxPerCm };
+        const ok = await new Promise(r => loadFile(f, r));
+        if (V.W + 'x' + V.H !== size0) {
+          // a photo of another size wiped the set-up: put it back for the next photos
+          roi = keep.roi; bg = keep.bg; bgPt = keep.bgPt; squares = keep.squares; twoPts = keep.twoPts; pxPerCm = keep.pxPerCm; V.lastSize = size0; showScale();
+          batchRow({ file: f.name, note: V.W ? '사진 크기가 달라 건너뜀' : '열 수 없음' }); skip++; continue; }
+        if (!ok || !res) { batchRow({ file: f.name, note: '낟알을 찾지 못함' }); skip++; continue; }
+      }
+      const r = saveRecord(true);
+      if (!r) { batchRow({ file: f.name, note: '잴 낟알 없음' }); skip++; continue; }
+      await r.kp;
+      batchRow({ file: f.name, acc: r.acc, n: r.stats.n, nm: r.stats.nm, len: r.stats.len, wid: r.stats.wid, note: '' }); done++;
+      await new Promise(rr => setTimeout(rr, 0));
+    }
+    $('qbatchmsg').textContent = (stopReq ? '멈췄어요. ' : '끝났어요. ') + '저장 ' + done + '장' + (skip ? ', 건너뜀 ' + skip + '장' : '') + '. 기록 표와 "CSV로 복사"에서 모두 볼 수 있어요.';
+    log.msg('여러 장 처리: 저장 ' + done + '장' + (skip ? ', 건너뜀 ' + skip + '장' : ''));
+    running = false; queue = []; $('qbatchrun').disabled = false; $('qbatchstop').hidden = true; $('qbatchcancel').disabled = false;
   });
+  $('qbatchstop').addEventListener('click', () => { stopReq = true; });
+  $('qbatchcancel').addEventListener('click', () => { if (running) return; queue = []; $('qbatch').hidden = true; });
   fShow();
   for (const k in fIds) $(fIds[k]).addEventListener('change', () => {
     const v = parseFloat($(fIds[k]).value); if (!isFinite(v)) { fShow(); return; }
