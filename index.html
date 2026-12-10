@@ -1,0 +1,3249 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PGBL phenotyping</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#1b4326">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PGBL">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<style>
+*,*::before,*::after{box-sizing:border-box}html,body{margin:0}[hidden]{display:none!important}img,canvas{max-width:100%}
+:root {
+  --bg: #f4f6f1;
+  --surface: #ffffff;
+  --fg: #16241a;
+  --muted: #55645a;
+  --line: #d6dfd2;
+  --accent: #1b4326;
+  --accent-soft: #e5f2dc;
+  --brand: #1b4326;
+  --brand-fg: #ffffff;
+  --brand-sub: #cfe3c6;
+  --lime: #92d050;
+  --warn: #8a5a12;
+  --sans: "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111612; --surface: #19201a; --fg: #e6ece4; --muted: #9aa89b;
+    --line: #2c372d; --accent: #92d050; --accent-soft: #1f2e22; --warn: #e2b468;
+    --brand: #1f4a2b;
+    color-scheme: dark;
+  }
+}
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--sans);
+  font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-top: calc(env(safe-area-inset-top, 0px) + 20px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 40px);
+}
+main { max-width: 560px; margin: 0 auto; display: grid; gap: 18px; }
+h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 1rem; margin: 0; }
+p { margin: 0; }
+.lede { color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button, .filebtn {
+  font: inherit; font-size: 0.95rem; border-radius: 12px; padding: 10px 14px; min-height: 44px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer;
+}
+.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
+button:focus-visible, .filebtn:focus-within, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.filebtn input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.filebtn { position: relative; display: inline-flex; align-items: center; }
+.stage { position: relative; border-radius: 12px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); }
+canvas#view { display: block; width: 100%; height: auto; touch-action: manipulation; }
+.tag {
+  position: absolute; top: 8px; left: 8px; font-size: 0.75rem; padding: 2px 8px;
+  border-radius: 999px; background: var(--surface); color: var(--muted); border: 1px solid var(--line);
+}
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.modes label { text-align: center; padding: 9px 4px; font-size: 0.9rem; cursor: pointer; background: var(--surface); border-left: 1px solid var(--line); }
+.modes label:first-child { border-left: 0; }
+.modes input { position: absolute; opacity: 0; }
+.modes label:has(input:checked) { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.modes label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hint { font-size: 0.85rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 14px; }
+.reading { display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: center; }
+.swatch { width: 64px; height: 64px; border-radius: 10px; border: 1px solid var(--line); }
+.big { font-family: var(--mono); font-size: 2.1rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.biglabel { font-size: 0.8rem; color: var(--muted); letter-spacing: 0.02em; }
+.scale { display: grid; gap: 4px; }
+.bar { position: relative; height: 12px; border-radius: 6px;
+  background: linear-gradient(90deg, #d8e3a0, #9cc46a, #5f9a45, #2f6b35, #163d1d); }
+.pin { position: absolute; top: -4px; width: 4px; height: 20px; border-radius: 2px; background: var(--fg); transform: translateX(-2px); }
+.scale .ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); }
+dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0; }
+dl div { min-width: 0; }
+dt { font-size: 0.75rem; color: var(--muted); }
+dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.warn { color: var(--warn); font-size: 0.85rem; }
+input[type="text"] { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); flex: 1 1 160px; min-width: 0; }
+.log { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.dot { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; border: 1px solid var(--line); }
+.empty { color: var(--muted); font-size: 0.9rem; }
+details { font-size: 0.9rem; color: var(--muted); }
+details summary { cursor: pointer; color: var(--fg); font-weight: 500; }
+details ul { padding-left: 1.1em; margin: 8px 0 0; display: grid; gap: 4px; }
+.bpin { position: absolute; top: -6px; height: 24px; width: 0; border-left: 2px dashed var(--fg); opacity: 0.6; }
+.base { border-top: 1px solid var(--line); padding-top: 14px; display: grid; gap: 10px; }
+.baserow { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: center; }
+.swatch.sm { width: 40px; height: 40px; }
+.delta { font-weight: 700; font-size: 1.05rem; }
+.delta.darker { color: var(--accent); }
+.delta.lighter { color: var(--warn); }
+.tabs { display: grid; grid-template-columns: 1fr 1.25fr 1.25fr 1fr 1fr; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.tabs button { border: 0; border-radius: 0; padding: 12px 1px; font-size: 0.85rem; white-space: nowrap; font-weight: 500; background: var(--surface); }
+.tabs button + button { border-left: 1px solid var(--line); }
+.tabs button[aria-selected="true"] { background: var(--accent); color: var(--bg); font-weight: 700; }
+.tabpane { display: grid; gap: 18px; }
+.gstage { overflow: auto; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); max-height: 75vh; -webkit-overflow-scrolling: touch; }
+.gstage canvas { display: block; width: 100%; max-width: none; height: auto; touch-action: manipulation; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 9px 14px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.check { display: inline-flex; gap: 6px; align-items: center; font-size: 0.9rem; }
+.slider { display: grid; gap: 4px; }
+.slider label { font-size: 0.9rem; }
+.slider input { width: 100%; accent-color: var(--accent); }
+.slider .ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); }
+button:disabled { opacity: 0.45; cursor: default; }
+.idrow { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+.idrow label { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+.idrow input { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); width: 100%; min-width: 0; }
+.seg.full { display: flex; }
+.seg.full button { flex: 1; }
+.seg.tools { display: flex; flex-wrap: wrap; }
+.fgrid { display: grid; gap: 8px; margin: 8px 0; }
+.fgrid label { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+.fgrid input { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+details.filters summary { font-weight: 500; }
+.seg.tools button { flex: 1 1 auto; padding: 9px 8px; }
+/* ---- 0.11: thumb-first layout (design C) ---- */
+.apphead { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
+.apphead .headtext { display: grid; gap: 4px; min-width: 0; }
+.back { width: 44px; height: 44px; padding: 0; border-radius: 22px; font-size: 1.5rem; line-height: 1; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+#apptitle { font-size: 1.25rem; }
+.brandrow { display: flex; align-items: center; gap: 10px; font-size: 1rem; }
+.brandrow img { width: 34px; height: 34px; border-radius: 9px; }
+body.on-home .lede { display: none; }
+.homefold { min-height: calc(100svh - 190px); display: flex; flex-direction: column; gap: 18px; }
+.hero { display: grid; gap: 6px; padding-top: 18px; }
+.hero .q { font-size: 0.9rem; color: var(--muted); }
+.hero .t { font-size: 1.65rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; }
+.homefold .spacer { flex: 1; }
+.homehead { font-size: 1rem; margin: 6px 0 0; display: flex; align-items: center; gap: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tile { text-align: left; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 100px; padding: 14px 16px;
+  border-radius: 20px; border: 0; background: var(--accent-soft); color: var(--fg); }
+.tile.dark { background: var(--brand); color: var(--brand-fg); }
+.tile.wide { grid-column: 1 / -1; min-height: 64px; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.tile:active { transform: scale(0.98); }
+.ic-title { font-weight: 700; font-size: 1.1rem; }
+.ic-desc { font-size: 0.78rem; line-height: 1.35; color: var(--muted); }
+.ic-count { font-size: 0.78rem; font-weight: 500; color: var(--muted); }
+.tile.dark .ic-desc, .tile.dark .ic-count { color: var(--brand-sub); }
+.soonlist { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; display: grid; overflow: hidden; }
+.soonlist button { border: 0; border-radius: 0; background: transparent; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; min-height: 52px; text-align: left; }
+.soonlist button + button { border-top: 1px solid var(--line); }
+.soonlist small { color: var(--muted); font-size: 0.78rem; white-space: nowrap; }
+.soon { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.beta { display: inline-block; vertical-align: middle; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--lime); color: #16241a; letter-spacing: 0; }
+.homenav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px 8px calc(env(safe-area-inset-bottom, 0px) + 6px); }
+.homenav button { border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; font-size: 0.75rem; color: var(--muted); }
+.homenav button[aria-current="page"] { color: var(--accent); font-weight: 700; }
+.homenav svg { width: 22px; height: 22px; }
+.actsheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--line);
+  border-radius: 22px 22px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,0.12);
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 14px) max(16px, env(safe-area-inset-left, 0px)); }
+.actsheet .in { max-width: 560px; margin: 0 auto; display: grid; gap: 10px; }
+.actsheet .top { display: flex; align-items: center; gap: 12px; }
+.actsheet .idl { border: 0; background: transparent; padding: 0; min-height: 28px; text-align: left; font-family: var(--mono); font-size: 0.8rem; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.actsheet .val { font-family: var(--mono); font-size: 2rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.actsheet .vlab { font-size: 0.85rem; color: var(--muted); margin-left: 4px; font-family: var(--sans); }
+.actsheet .src { display: flex; gap: 8px; margin-left: auto; }
+.actsheet .src button { padding: 0 12px; min-height: 48px; display: inline-flex; align-items: center; gap: 6px; }
+.actsheet .src svg { width: 18px; height: 18px; }
+.actsheet .go { width: 100%; min-height: 56px; border-radius: 16px; font-size: 1.05rem; }
+body.has-home { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); }
+body.has-act { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 200px); }
+.ver { font-size: 0.75rem; color: var(--muted); text-align: center; }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (prefers-reduced-motion: no-preference) { .pin { transition: left 0.25s ease; } }
+</style>
+</head>
+<body>
+
+<main>
+  <header class="apphead">
+    <button id="backbtn" class="back" type="button" hidden aria-label="메인 화면으로">‹</button>
+    <div class="headtext">
+      <h1 id="apptitle"><span class="brandrow"><img src="icons/icon-192.png" alt="">PGBL phenotyping <span class="beta">베타</span></span></h1>
+      <p class="lede" id="lede">조사할 항목을 고르세요.</p>
+    </div>
+  </header>
+
+  <section id="home" class="tabpane">
+    <div class="homefold">
+      <div class="hero">
+        <span class="q">무엇을 조사할까요?</span>
+        <span class="t">항목을 고르면<br>바로 시작해요</span>
+      </div>
+      <div class="spacer"></div>
+      <div class="tiles" role="group" aria-label="조사 항목">
+        <button type="button" class="tile dark" data-go="leaf"><span class="ic-title">잎색</span><span class="ic-desc">DGCI · 기준 잎과 비교</span><span class="ic-count" data-count="leaf"></span></button>
+        <button type="button" class="tile dark" data-go="grain"><span class="ic-title">개별 이삭</span><span class="ic-desc">립수 · 1차 지경별 립수</span><span class="ic-count" data-count="grain"></span></button>
+        <button type="button" class="tile" data-go="seed"><span class="ic-title">종자 개수</span><span class="ic-desc">펼친 종자 세기</span><span class="ic-count" data-count="seed"></span></button>
+        <button type="button" class="tile" data-go="shape"><span class="ic-title">립형</span><span class="ic-desc">립장 · 립폭 · 장폭비</span><span class="ic-count" data-count="shape"></span></button>
+        <button type="button" class="tile wide" data-go="angle"><span><span class="ic-title">각도</span> <span class="ic-desc">점 3개로 잎 각도</span></span><span class="ic-count" data-count="angle"></span></button>
+      </div>
+    </div>
+
+    <h2 class="homehead">조사 관리 <span class="soon">다음 버전</span></h2>
+    <div class="soonlist">
+      <button type="button" data-soon="조사 세션"><span>조사 세션</span><small>준비 중</small></button>
+      <button type="button" data-soon="자원번호 목록"><span>자원번호 목록</span><small>준비 중</small></button>
+      <button type="button" data-soon="전체 기록"><span>전체 기록</span><small>준비 중</small></button>
+      <button type="button" data-soon="엑셀 내보내기"><span>엑셀 내보내기</span><small>준비 중</small></button>
+    </div>
+    <p class="hint" id="soonmsg" aria-live="polite"></p>
+
+    <section class="card" id="backupcard">
+    <h2>기록 백업</h2>
+    <p class="hint">모든 항목의 기록을 파일 하나로 저장하거나, 저장해 둔 파일을 다시 불러와요. 불러오면 지금 기록에 합쳐지고, 같은 기록은 두 번 들어가지 않아요. 폰을 바꾸거나 앱을 다시 설치하기 전에 꼭 백업하세요.</p>
+    <div class="row">
+      <button id="bksave" type="button">백업 파일 저장</button>
+      <label class="filebtn" for="bkload">백업 불러오기
+        <input id="bkload" type="file" accept=".json,application/json">
+      </label>
+    </div>
+    <p class="hint" id="bkmsg"></p>
+  </section>
+  <section class="card" id="traincard">
+    <h2>학습 자료 <span class="soon">시험 기능</span></h2>
+    <p class="hint">모든 조사 탭에서 기록을 저장하면 사진(위치 정보 등 메타데이터는 지움), 원본 파일 이름, 자동 결과 좌표(수정 전)와 최종 좌표(수정 후)를 이 폰에 함께 보관해요. "파일로 보내기"를 누르기 전에는 폰 밖으로 나가지 않아요.</p>
+    <label class="check"><input type="checkbox" id="trainon"> 기록 저장할 때 학습 자료도 보관</label>
+    <p class="hint" id="trainstat">보관한 자료 –</p>
+    <div class="row">
+      <button id="trainsend" class="primary" type="button">파일로 보내기</button>
+      <button id="trainclear" type="button">보관 자료 모두 지우기</button>
+    </div>
+    <p class="hint" id="trainmsg" aria-live="polite"></p>
+  </section>
+  <p class="ver">베타 테스트 버전 0.13.1 (2026-12-10) · 자동 측정은 시험 단계라, 중요한 값은 확대해서 확인한 뒤 저장하세요.</p>
+  </section>
+
+
+
+  <section id="tab-leaf" class="tabpane" hidden>
+
+  <div class="row">
+    <label class="filebtn primary" for="photo">카메라로 찍기
+      <input id="photo" type="file" accept="image/*" capture="environment">
+    </label>
+    <label class="filebtn" for="photo2">갤러리에서 고르기
+      <input id="photo2" type="file" accept="image/*">
+    </label>
+    <button id="example" type="button">예시 사진</button>
+  </div>
+
+  <div class="stage">
+    <canvas id="view" width="800" height="560" aria-label="분석 중인 잎 사진"></canvas>
+    <span class="tag" id="tag">예시 사진</span>
+  </div>
+
+  <div class="modes" role="radiogroup" aria-label="측정 방식">
+    <label><input type="radio" name="mode" id="m-auto" value="auto" checked>잎 자동 인식</label>
+    <label><input type="radio" name="mode" id="m-manual" value="manual">직접 지정</label>
+    <label><input type="radio" name="mode" id="m-white" value="white">흰색 기준</label>
+  </div>
+  <p class="hint" id="modehint"></p>
+  <div class="row">
+    <button id="clearpts" type="button">지정한 지점 지우기</button>
+    <button id="clearwhite" type="button">흰색 보정 해제</button>
+  </div>
+
+  <section class="card" aria-live="polite">
+    <div class="reading">
+      <div class="swatch" id="swatch"></div>
+      <div>
+        <div class="biglabel">DGCI (짙은 초록 지수)</div>
+        <div class="big" id="dgci">–</div>
+      </div>
+    </div>
+    <div class="scale">
+      <div class="bar"><div class="bpin" id="basepin" hidden></div><div class="pin" id="pin" style="left:50%"></div></div>
+      <div class="ends"><span>연한 황록</span><span>짙은 초록</span></div>
+    </div>
+    <div class="base">
+      <div class="baserow">
+        <div class="swatch sm" id="baseswatch"></div>
+        <div style="min-width:0">
+          <div class="biglabel">기준</div>
+          <div id="baseinfo">설정 안 됨</div>
+        </div>
+      </div>
+      <div class="delta" id="delta" hidden></div>
+      <div class="row">
+        <button id="setbase" type="button">지금 값을 기준으로</button>
+        <button id="clearbase" type="button">기준 해제</button>
+      </div>
+    </div>
+    <dl>
+      <div><dt>평균 RGB</dt><dd id="rgb">–</dd></div>
+      <div><dt>색상(Hue)</dt><dd id="hue">–</dd></div>
+      <div><dt>채도 · 명도</dt><dd id="sv">–</dd></div>
+      <div><dt>분석한 화소</dt><dd id="npx">–</dd></div>
+    </dl>
+    <p class="warn" id="warn" hidden></p>
+    <p class="hint" id="wbstate">흰색 보정: 없음</p>
+  </section>
+
+  <section class="card">
+    <h2>측정 기록</h2>
+    <div class="idrow">
+      <label>자원번호 <input type="text" id="acc" placeholder="예: IT123456" maxlength="40" autocomplete="off"></label>
+      <label>반복 <input type="number" id="rep" min="1" step="1" value="1" inputmode="numeric"></label>
+    </div>
+    <p class="hint">저장할 때마다 반복 번호가 1씩 올라가고, 자원번호를 바꾸면 1부터 다시 시작해요.</p>
+    <div class="row">
+      <input type="text" id="label" placeholder="메모 (선택, 예: 지엽)" maxlength="40">
+      <button id="save" class="primary" type="button">기록 저장</button>
+    </div>
+    <div class="log" id="log"></div>
+    <div class="row">
+      <button id="copy" type="button">CSV로 복사</button>
+      <button id="clearlog" type="button">기록 모두 지우기</button>
+    </div>
+    <p class="hint" id="logmsg">기록은 이 기기에만 저장돼요.</p>
+  </section>
+
+  <details>
+    <summary>측정 요령과 지표 설명</summary>
+    <ul>
+      <li>그늘진 곳이나 흐린 날처럼 고른 빛에서, 같은 거리·같은 각도로 찍어야 사진끼리 비교할 수 있어요.</li>
+      <li>잎 옆에 흰 종이를 함께 찍고 "흰색 기준"으로 종이를 탭하면 조명 색 차이를 보정해요.</li>
+      <li>보통 위에서 완전히 펼쳐진 잎(최상위 완전 전개엽)의 가운데 부분을 쓰고, 중륵(가운데 굵은 맥)은 피하는 게 좋아요.</li>
+      <li>DGCI = [(색상−60)/60 + (1−채도) + (1−명도)] / 3. 0~1 사이이고 클수록 짙은 초록이에요(Karcher·Richardson, 2003, Crop Science).</li>
+      <li>기준 비교: 기준 잎(예: 대조구, 질소 충분구)을 재고 "지금 값을 기준으로"를 누르면, 이후 측정마다 기준보다 진한지 연한지와 ΔDGCI·변화율이 나와요. 기준은 앱을 다시 열어도 남고, 기록 표의 "기준으로" 버튼으로 바꿀 수도 있어요.</li>
+      <li>기준과 비교할 잎은 같은 조명·같은 흰색 보정 조건으로 찍어야 해요. 작은 차이는 촬영 조건 때문일 수 있으니, 같은 잎을 두세 번 찍어 값이 얼마나 흔들리는지 먼저 확인해 두세요.</li>
+      <li>이 값은 SPAD나 IRRI 엽색판(LCC) 단계와 바로 같지 않아요. 같은 포장에서 SPAD나 엽색판 측정값과 함께 기록해 두면 둘의 관계를 직접 맞춰 볼 수 있어요.</li>
+    </ul>
+  </details>
+  </section>
+
+  <section id="tab-grain" class="tabpane" hidden>
+    <div id="gcountpane" class="tabpane">
+    <div class="row">
+      <label class="filebtn primary" for="gphoto">카메라로 찍기
+        <input id="gphoto" type="file" accept="image/*" capture="environment">
+      </label>
+      <label class="filebtn" for="ggallery">갤러리에서 고르기
+        <input id="ggallery" type="file" accept="image/*">
+      </label>
+      <button id="gsaveimg" type="button" disabled>점 찍힌 사진 저장</button>
+    </div>
+    <p class="hint" id="gstatus">파란 바탕이나 검은 바탕 위에 이삭을 펼쳐서 찍은 사진을 고르세요. 사진은 이 폰 안에서만 처리돼요.</p>
+
+    <div class="gstage" id="gstage">
+      <canvas id="gview" width="900" height="600" aria-label="립수를 세는 이삭 사진"></canvas>
+    </div>
+    <div class="row">
+      <div class="seg" role="group" aria-label="확대">
+        <button type="button" data-zoom="1" aria-pressed="true">1×</button>
+        <button type="button" data-zoom="2" aria-pressed="false">2×</button>
+        <button type="button" data-zoom="3" aria-pressed="false">3×</button>
+      </div>
+      <button id="gundo" type="button" disabled>되돌리기</button>
+      <label class="check"><input type="checkbox" id="gmask"> 낟알로 본 부분 보기</label>
+    </div>
+    <div class="seg tools" role="group" aria-label="탭으로 할 일">
+      <button type="button" data-gk="fix" aria-pressed="true">점 더하기·빼기</button>
+      <button type="button" data-gk="filled" aria-pressed="false">정립 표시</button>
+      <button type="button" data-gk="sterile" aria-pressed="false">불임립 표시</button>
+      <button type="button" data-gk="unsure" aria-pressed="false">판정 불가</button>
+    </div>
+    <p class="hint" id="gtaphint">빠진 낟알은 그 자리를 탭하면 더해지고(노란 테두리 점), 잘못 찍힌 점을 탭하면 빠져요. 확대한 뒤 밀어서 옮겨 가며 고치면 쉬워요.</p>
+
+    <section class="card" aria-live="polite">
+      <div>
+        <div class="biglabel">총 립수</div>
+        <div class="big" id="gcount">–</div>
+      </div>
+      <p class="hint" id="gdetail">자동 – · 더함 0 · 뺌 0</p>
+      <div class="slider" id="gsensbox">
+        <label for="gsens">낟알 나누기 정도 <span id="gsensval">기본</span></label>
+        <input type="range" id="gsens" min="-3" max="3" step="1" value="0">
+        <div class="ends"><span>적게 셈</span><span>많이 셈</span></div>
+      </div>
+      <p class="hint" id="gsenshint">나누기 정도를 바꾸면 자동으로 다시 세고, 탭으로 고친 내용은 초기화돼요.</p>
+    </section>
+
+
+    <section class="card" id="gbranchcard">
+      <h2>1차 지경별 립수</h2>
+      <div class="seg" role="group" aria-label="지경 나누는 방식">
+        <button type="button" data-bmode="auto" aria-pressed="true">자동 나누기</button>
+        <button type="button" data-bmode="manual" aria-pressed="false">직접 그리기</button>
+      </div>
+      <div id="gmanual" hidden>
+        <p class="hint">지경마다 주축과 만나는 곳에서 지경 끝 쪽으로 2~4번 탭해 선을 긋고 "이 지경 저장"을 누르세요. 낟알은 가장 가까운 선의 지경으로 들어가요.</p>
+        <div class="seg" role="group" aria-label="탭 동작">
+          <button type="button" data-tap="line" aria-pressed="true">탭: 지경 선 긋기</button>
+          <button type="button" data-tap="grain" aria-pressed="false">탭: 낟알 고치기</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="glinesave" class="primary" type="button">이 지경 저장</button>
+          <button id="glinecancel" type="button">긋던 선 취소</button>
+          <button id="glinepop" type="button">마지막 지경 지우기</button>
+        </div>
+      </div>
+      <p class="hint" id="gbranchnote">아래(이삭목 쪽) 지경부터 1번이에요.</p>
+      <div class="log" id="gbranches"></div>
+    </section>
+
+    <section class="card">
+      <h2>립수 기록</h2>
+      <div class="idrow">
+        <label>자원번호 <input type="text" id="gacc" placeholder="예: IT123456" maxlength="40" autocomplete="off"></label>
+        <label>반복 <input type="number" id="grep" min="1" step="1" value="1" inputmode="numeric"></label>
+      </div>
+      <p class="hint">저장할 때마다 반복 번호가 1씩 올라가고, 자원번호를 바꾸면 1부터 다시 시작해요.</p>
+      <div class="row">
+        <input type="text" id="glabel" placeholder="메모 (선택)" maxlength="40">
+        <button id="gsave" class="primary" type="button">기록 저장</button>
+      </div>
+      <div class="log" id="glog"></div>
+      <div class="row">
+        <button id="gcopy" type="button">CSV로 복사</button>
+        <button id="gclearlog" type="button">기록 모두 지우기</button>
+      </div>
+      <p class="hint" id="glogmsg">기록은 이 기기에만 저장돼요.</p>
+    </section>
+
+    <details>
+      <summary>촬영 요령과 정확도</summary>
+      <ul>
+        <li>파란 바탕이나 검은 바탕(검은 종이·천) 위에 지경을 펼쳐서, 낟알끼리 되도록 겹치지 않게 놓고 바로 위에서 찍으세요. 사진에서 가려진 낟알은 셀 수 없어요.</li>
+        <li>촬영대 사진 2장을 손으로 센 값과 비교하면 자동 값은 +7%와 −7% 차이가 났어요(209개 → 223개, 171개 → 159개). 조명이 고르지 않고 낟알이 포개진 폰 사진 1장은 실제 168개에 자동 111개로 크게 모자랐어요. 정확한 값이 필요하면 확대해서 탭으로 고친 뒤 저장하세요.</li>
+        <li>스케일 종이, 테이프, 이삭목 줄기 위의 점은 자동으로 빼요. 주축 줄기 바로 위의 점도 빼요(주축 마디 사이에는 낟알이 달리지 않으니까요). 그래도 남은 점은 탭해서 빼 주세요.</li>
+        <li>지경 자동 나누기는 주축에서 낟알이 없는 줄기 부분을 끊어서 나눠요. 서로 포개진 지경은 하나로 묶일 수 있으니, 그럴 땐 "직접 그리기"로 지경 선을 그으세요.</li>
+        <li>2차 지경은 1차 지경에 합쳐서 세요.</li>
+      </ul>
+    </details>
+    </div>
+  </section>
+
+  <section id="tab-seed" class="tabpane" hidden>
+    <div class="row">
+      <label class="filebtn primary" for="sphoto">카메라로 찍기
+        <input id="sphoto" type="file" accept="image/*" capture="environment">
+      </label>
+      <label class="filebtn" for="sgallery">갤러리에서 고르기
+        <input id="sgallery" type="file" accept="image/*">
+      </label>
+      <button id="ssaveimg" type="button" disabled>점 찍힌 사진 저장</button>
+    </div>
+    <p class="hint" id="sstatus">쟁반이나 종이 위에 종자를 한 겹으로 펼쳐 찍은 사진을 고르세요. 사진은 이 폰 안에서만 처리돼요.</p>
+
+    <div class="gstage" id="sstage">
+      <canvas id="sview" width="900" height="600" aria-label="개수를 세는 종자 사진"></canvas>
+    </div>
+    <div class="row">
+      <div class="seg" role="group" aria-label="확대">
+        <button type="button" data-zoom="1" aria-pressed="true">1×</button>
+        <button type="button" data-zoom="2" aria-pressed="false">2×</button>
+        <button type="button" data-zoom="3" aria-pressed="false">3×</button>
+      </div>
+      <button id="sundo" type="button" disabled>되돌리기</button>
+      <label class="check"><input type="checkbox" id="smask"> 낟알로 본 부분 보기</label>
+    </div>
+    <div class="seg tools" role="group" aria-label="탭으로 할 일">
+      <button type="button" data-gk="add" aria-pressed="true">점 추가</button>
+      <button type="button" data-gk="remove" aria-pressed="false">점 빼기</button>
+    </div>
+    <p class="hint" id="staphint">점 추가: 빠진 낟알을 탭하면 점이 더해져요(노란 테두리). 잘못 더한 점을 다시 탭하면 지워져요. 자동으로 찍힌 점은 건드리지 않아요.</p>
+
+    <section class="card" aria-live="polite">
+      <div>
+        <div class="biglabel">종자 수</div>
+        <div class="big" id="scount">–</div>
+      </div>
+      <p class="hint" id="sdetail">자동 – · 더함 0 · 뺌 0</p>
+      <div class="slider" id="ssensbox" hidden>
+        <label for="ssens">낟알 나누기 정도 <span id="ssensval">기본</span></label>
+        <input type="range" id="ssens" min="-3" max="3" step="1" value="0">
+        <div class="ends"><span>적게 셈</span><span>많이 셈</span></div>
+      </div>
+      <p class="hint" id="ssenshint" hidden>나누기 정도를 바꾸면 자동으로 다시 세고, 탭으로 고친 내용은 초기화돼요.</p>
+    </section>
+
+
+    <section class="card" id="sbranchcard" hidden>
+      <h2>1차 지경별 립수</h2>
+      <div class="seg" role="group" aria-label="지경 나누는 방식">
+        <button type="button" data-bmode="auto" aria-pressed="true">자동 나누기</button>
+        <button type="button" data-bmode="manual" aria-pressed="false">직접 그리기</button>
+      </div>
+      <div id="smanual" hidden>
+        <p class="hint">지경마다 주축과 만나는 곳에서 지경 끝 쪽으로 2~4번 탭해 선을 긋고 "이 지경 저장"을 누르세요. 낟알은 가장 가까운 선의 지경으로 들어가요.</p>
+        <div class="seg" role="group" aria-label="탭 동작">
+          <button type="button" data-tap="line" aria-pressed="true">탭: 지경 선 긋기</button>
+          <button type="button" data-tap="grain" aria-pressed="false">탭: 낟알 고치기</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="slinesave" class="primary" type="button">이 지경 저장</button>
+          <button id="slinecancel" type="button">긋던 선 취소</button>
+          <button id="slinepop" type="button">마지막 지경 지우기</button>
+        </div>
+      </div>
+      <p class="hint" id="sbranchnote">아래(이삭목 쪽) 지경부터 1번이에요.</p>
+      <div class="log" id="sbranches"></div>
+    </section>
+
+    <section class="card">
+      <h2>종자 개수 기록</h2>
+      <div class="idrow">
+        <label>자원번호 <input type="text" id="sacc" placeholder="예: IT123456" maxlength="40" autocomplete="off"></label>
+        <label>반복 <input type="number" id="srep" min="1" step="1" value="1" inputmode="numeric"></label>
+      </div>
+      <p class="hint">저장할 때마다 반복 번호가 1씩 올라가고, 자원번호를 바꾸면 1부터 다시 시작해요.</p>
+      <div class="row">
+        <input type="text" id="slabel" placeholder="메모 (선택)" maxlength="40">
+        <button id="ssave" class="primary" type="button">기록 저장</button>
+      </div>
+      <div class="log" id="slog"></div>
+      <div class="row">
+        <button id="scopy" type="button">CSV로 복사</button>
+        <button id="sclearlog" type="button">기록 모두 지우기</button>
+      </div>
+      <p class="hint" id="slogmsg">기록은 이 기기에만 저장돼요.</p>
+    </section>
+
+    <details>
+      <summary>촬영 요령과 정확도</summary>
+      <ul>
+        <li>개별 종자 세기: 쟁반이나 종이 위에 종자를 한 겹으로 펼쳐 바로 위에서 찍으세요. 흰색·회색 쟁반, 파란 바탕, 검은 바탕 모두 쓸 수 있어요.</li>
+        <li>붙어 있는 종자는 모양과 넓이로 나눠 세지만, 위로 쌓인 종자는 가려져서 적게 세요.</li>
+        <li>사진 가장자리에 걸린 물체(쟁반 너머 책상 등)는 빼고 세요. 종자가 가장자리에 걸리면 그 종자도 빠지니 가운데로 모아 찍으세요.</li>
+        <li>종자 크기는 사진마다 새로 재기 때문에 품종이나 촬영 거리가 달라도 따로 맞출 필요가 없어요.</li>
+        <li>조곡 4장(43·82·58·88개)을 손으로 센 값과 비교하면 자동 값은 −2%~+7% 차이였어요(46·80·60·91개).</li>
+      </ul>
+    </details>
+  </section>
+  <section id="tab-shape" class="tabpane" hidden>
+    <div class="seg full" role="group" aria-label="립형 조사 방식">
+      <button type="button" data-smode="one" aria-pressed="false">개별 (한 립)</button>
+      <button type="button" data-smode="many" aria-pressed="true">단체 (여러 립)</button>
+    </div>
+    <div id="hpane" class="tabpane" hidden>
+      <div class="row">
+        <label class="filebtn primary" for="hphoto">카메라로 찍기
+          <input id="hphoto" type="file" accept="image/*" capture="environment">
+        </label>
+        <label class="filebtn" for="hgallery">갤러리에서 고르기
+          <input id="hgallery" type="file" accept="image/*">
+        </label>
+      </div>
+      <p class="hint" id="hstatus">자와 낟알 한 립을 같이 놓고 바로 위에서 찍은 사진을 고르세요. 사진은 이 폰 안에서만 처리돼요.</p>
+      <div class="gstage" id="hstage">
+        <canvas id="hview" width="900" height="600" aria-label="립형을 재는 낟알 사진"></canvas>
+      </div>
+      <div class="row">
+        <div class="seg" role="group" aria-label="확대">
+          <button type="button" data-hzoom="1" aria-pressed="true">1×</button>
+          <button type="button" data-hzoom="2" aria-pressed="false">2×</button>
+          <button type="button" data-hzoom="3" aria-pressed="false">3×</button>
+        </div>
+        <button id="hrescale" type="button">1cm 다시 지정</button>
+        <button id="hedit" type="button" aria-pressed="false" disabled>끝점 고치기</button>
+      </div>
+      <p class="hint" id="hstep">사진을 고르면 순서를 안내할게요.</p>
+
+      <section class="card" aria-live="polite">
+        <h2>립형 (한 립)</h2>
+        <dl>
+          <div><dt>립장 (mm)</dt><dd id="hlen">–</dd></div>
+          <div><dt>립폭 (mm)</dt><dd id="hwid">–</dd></div>
+          <div><dt>장폭비</dt><dd id="hratio">–</dd></div>
+          <div><dt>1 cm</dt><dd id="hscale">–</dd></div>
+        </dl>
+        <p class="warn" id="hwarn" hidden></p>
+      </section>
+
+      <section class="card">
+        <h2>립형 기록</h2>
+        <div class="idrow">
+          <label>자원번호 <input type="text" id="hacc" placeholder="예: IT123456" maxlength="40" autocomplete="off"></label>
+          <label>반복 <input type="number" id="hrep" min="1" step="1" value="1" inputmode="numeric"></label>
+        </div>
+        <p class="hint">저장할 때마다 반복 번호가 1씩 올라가고, 자원번호를 바꾸면 1부터 다시 시작해요.</p>
+        <div class="row">
+          <input type="text" id="hlabel" placeholder="메모 (선택)" maxlength="40">
+          <button id="hsave" class="primary" type="button">기록 저장</button>
+        </div>
+        <div class="log" id="hlog"></div>
+        <div class="row">
+          <button id="hcopy" type="button">CSV로 복사</button>
+          <button id="hclearlog" type="button">기록 모두 지우기</button>
+        </div>
+        <p class="hint" id="hlogmsg">기록은 이 기기에만 저장돼요.</p>
+      </section>
+
+      <details>
+        <summary>측정 요령</summary>
+        <ul>
+          <li>자(눈금이 잘 보이는 것)와 낟알 한 립을 같은 높이에 나란히 놓고, 바로 위에서 찍으세요. 비스듬히 찍으면 길이가 틀어져요.</li>
+          <li>낟알과 색이 다른 바탕(흰 종이, 파란·검은 바탕)이 좋아요. 자는 낟알과 닿지 않게 두세요.</li>
+          <li>1cm는 눈금 두 곳(예: 1 cm와 2 cm)을 확대해서 정확히 탭할수록 정확해요. 10 cm 같은 긴 구간을 쓰고 싶으면 알려 주세요.</li>
+          <li>립장은 낟알의 가장 긴 방향, 립폭은 그와 직각 방향의 길이예요. 까락이 있으면 립장에 포함될 수 있어요.</li>
+          <li>지금은 시험 기능이에요. 버니어캘리퍼스로 잰 값과 몇 립 비교해 보고 써 주세요.</li>
+        </ul>
+      </details>
+    </div>
+    <div id="qpane" class="tabpane" hidden>
+      <div class="row">
+        <label class="filebtn primary" for="qphoto">카메라로 찍기
+          <input id="qphoto" type="file" accept="image/*" capture="environment">
+        </label>
+        <label class="filebtn" for="qgallery">갤러리에서 고르기
+          <input id="qgallery" type="file" accept="image/*">
+        </label>
+      </div>
+      <p class="hint" id="qstatus">종자를 서로 떨어지게 펼쳐 찍은 사진을 고르세요. 사진은 이 폰 안에서만 처리돼요.</p>
+      <div class="seg tools" role="group" aria-label="탭 동작">
+        <button type="button" data-qtool="roi" aria-pressed="true">① 범위</button>
+        <button type="button" data-qtool="bg" aria-pressed="false">② 배경</button>
+        <button type="button" data-qtool="sq" aria-pressed="false">③ 1cm 사각형</button>
+        <button type="button" data-qtool="two" aria-pressed="false">1cm 두 점</button>
+        <button type="button" data-qtool="drop" aria-pressed="false">낟알 빼기</button>
+        <button type="button" data-qtool="add" aria-pressed="false">낟알 더하기</button>
+      </div>
+      <p class="hint" id="qstep">사진을 고르면 순서를 안내할게요.</p>
+      <div class="gstage" id="qstage">
+        <canvas id="qview" width="900" height="600" aria-label="립형을 재는 종자 사진"></canvas>
+      </div>
+      <div class="row">
+        <div class="seg" role="group" aria-label="확대">
+          <button type="button" data-qzoom="1" aria-pressed="true">1×</button>
+          <button type="button" data-qzoom="2" aria-pressed="false">2×</button>
+          <button type="button" data-qzoom="3" aria-pressed="false">3×</button>
+        </div>
+        <button id="qroiclear" type="button">범위 전체로</button>
+        <button id="qscaleclear" type="button">1cm 다시</button>
+      </div>
+
+      <section class="card" aria-live="polite">
+        <h2>립형 (단체)</h2>
+        <dl>
+          <div><dt>낟알 수</dt><dd id="qn">–</dd></div>
+          <div><dt>잰 낟알 (붙은 것·뺀 것 제외)</dt><dd id="qns">–</dd></div>
+          <div><dt>립장 Feret (mm)</dt><dd id="qlen">–</dd></div>
+          <div><dt>립폭 MinFeret (mm)</dt><dd id="qwid">–</dd></div>
+          <div><dt>장폭비</dt><dd id="qratio">–</dd></div>
+          <div><dt>면적 (mm²)</dt><dd id="qarea">–</dd></div>
+        </dl>
+        <p class="hint" id="qreasons"></p>
+        <p class="hint" id="qscaleinfo">1cm: 지정 안 됨</p>
+        <p class="warn" id="qwarn" hidden></p>
+        <div class="row"><button id="qgrains" type="button">낟알별 값 CSV로 복사</button></div>
+        <p class="hint">초록 = 잰 낟알, 주황 = 붙은 낟알(개수만 셈), 보라 = 필터로 뺀 것, 빨간 점선 = 범위 경계에 걸려 뺀 것, 회색 = 직접 뺀 것. 값은 평균 ± 표준편차예요.</p>
+        <details class="filters">
+          <summary>필터 설정</summary>
+          <div class="fgrid">
+            <label>작은 조각 기준 (보통 낟알 넓이의 몇 배 미만)<input type="number" id="qf-low" step="0.05" min="0" max="1"></label>
+            <label>붙은 낟알 기준 (보통 낟알 넓이의 몇 배 초과)<input type="number" id="qf-high" step="0.05" min="1" max="5"></label>
+            <label>최소 Solidity (외곽선이 매끈하고 볼록한 정도, 0~1)<input type="number" id="qf-sol" step="0.01" min="0" max="1"></label>
+            <label>면적 최소 (mm²)<input type="number" id="qf-min" step="0.5" min="0"></label>
+            <label>면적 최대 (mm²)<input type="number" id="qf-max" step="1" min="1"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="qf-split"> 붙은 낟알을 나눠서 립형까지 재기 (시험 기능: 나눈 경계에서 길이가 조금 짧게 잴 수 있어요)</label>
+          <div class="row"><button id="qf-reset" type="button">기본값으로</button></div>
+          <p class="hint">보통 낟알 넓이 = 사진 속 낟알 넓이의 중앙값이에요. 기본값: 0.5배 / 1.6배 / 0.90 / 3~50 mm². 바꾸면 바로 다시 계산해요.</p>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2>단체 립형 기록</h2>
+        <div class="idrow">
+          <label>자원번호 <input type="text" id="qacc" placeholder="예: J25002" maxlength="40" autocomplete="off"></label>
+          <label>반복 <input type="number" id="qrep" min="1" step="1" value="1" inputmode="numeric"></label>
+        </div>
+        <p class="hint">저장할 때마다 반복 번호가 1씩 올라가고, 자원번호를 바꾸면 1부터 다시 시작해요.</p>
+        <div class="row">
+          <input type="text" id="qlabel" placeholder="메모 (선택)" maxlength="40">
+          <button id="qsave" class="primary" type="button">기록 저장</button>
+        </div>
+        <div class="log" id="qlog"></div>
+        <div class="row">
+          <button id="qcopy" type="button">CSV로 복사</button>
+          <button id="qclearlog" type="button">기록 모두 지우기</button>
+        </div>
+        <p class="hint" id="qlogmsg">기록은 이 기기에만 저장돼요.</p>
+      </section>
+
+      <details>
+        <summary>측정 방법과 요령</summary>
+        <ul>
+          <li>① 범위: 낟알이 있는 영역의 두 모서리를 탭하세요(테이프·라벨·색 사각형이 빠지게). 지정하지 않으면 사진 전체를 봐요. 범위 테두리에 걸린 낟알은 빼요.</li>
+          <li>② 배경: 낟알이 없는 바탕을 한 번 탭하세요. 그 색과 다른 것을 낟알로 봐요.</li>
+          <li>③ 1cm: 1cm 색 사각형을 탭하면 크기를 자동으로 재요. 여러 사각형을 차례로 탭하면 평균을 써요. 사각형 크기가 정확하지 않으면 "1cm 두 점"으로 자 눈금 두 곳을 탭하세요. 노란 사각형처럼 테이프와 색이 같은 것은 피하세요.</li>
+          <li>립장 = Feret(가장 긴 캘리퍼 길이), 립폭 = MinFeret(가장 좁은 캘리퍼 폭), 장폭비 = Feret ÷ MinFeret로, ImageJ의 Feret 측정과 같은 정의예요.</li>
+          <li>두 립이 붙은 덩어리는 넓이로 개수만 세고 립형 평균에서는 빼요("필터 설정"에서 나눠서 재기를 켤 수 있어요). 범위 경계에 걸린 낟알, 작은 조각, 모양이 매끈하지 않은 것은 자동으로 빼고, 남은 먼지나 껍질은 "낟알 빼기"로 탭해서 빼세요.</li>
+          <li>100립 사진(J25002)으로 확인했을 때 개수는 100개로 맞았고, 낟알별 Feret·MinFeret는 별도 계산과 1픽셀 안에서 같았어요. 1cm 사각형끼리는 크기가 2~5% 달라서, 이 차이가 mm 값의 오차가 될 수 있어요.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <section id="tab-angle" class="tabpane" hidden>
+    <div class="row">
+      <label class="filebtn primary" for="aphoto">카메라로 찍기
+        <input id="aphoto" type="file" accept="image/*" capture="environment">
+      </label>
+      <label class="filebtn" for="agallery">갤러리에서 고르기
+        <input id="agallery" type="file" accept="image/*">
+      </label>
+    </div>
+    <p class="hint" id="astatus">각도를 잴 사진을 고르세요. 사진은 이 폰 안에서만 처리돼요.</p>
+    <div class="gstage" id="astage">
+      <canvas id="aview" width="900" height="600" aria-label="각도를 재는 사진"></canvas>
+    </div>
+    <div class="row">
+      <div class="seg" role="group" aria-label="확대">
+        <button type="button" data-azoom="1" aria-pressed="true">1×</button>
+        <button type="button" data-azoom="2" aria-pressed="false">2×</button>
+        <button type="button" data-azoom="3" aria-pressed="false">3×</button>
+      </div>
+      <button id="aundo" type="button" disabled>마지막 점 지우기</button>
+      <button id="areset" type="button" disabled>점 모두 지우기</button>
+    </div>
+    <p class="hint" id="astep">① 줄기 위 한 점 → ② 꺾이는 곳(꼭짓점) → ③ 잎 위 한 점 순서로 탭하세요. 세 점을 찍은 뒤에 탭하면 가장 가까운 점이 그 자리로 옮겨져요.</p>
+
+    <section class="card" aria-live="polite">
+      <div>
+        <div class="biglabel">각도 (① - ② - ③)</div>
+        <div class="big" id="aval">–</div>
+      </div>
+      <p class="hint" id="aextra">꼭짓점 ②에서 ①쪽 선과 ③쪽 선 사이의 각이에요.</p>
+    </section>
+
+    <section class="card">
+      <h2>각도 기록</h2>
+      <div class="idrow">
+        <label>자원번호 <input type="text" id="aacc" placeholder="예: IT123456" maxlength="40" autocomplete="off"></label>
+        <label>반복 <input type="number" id="arep" min="1" step="1" value="1" inputmode="numeric"></label>
+      </div>
+      <p class="hint">저장할 때마다 반복 번호가 1씩 올라가고, 자원번호를 바꾸면 1부터 다시 시작해요. 한 사진에서 여러 잎을 차례로 재고 저장해도 돼요.</p>
+      <div class="row">
+        <input type="text" id="alabel" placeholder="메모 (선택, 예: 지엽)" maxlength="40">
+        <button id="asave" class="primary" type="button">기록 저장</button>
+      </div>
+      <div class="log" id="alog"></div>
+      <div class="row">
+        <button id="acopy" type="button">CSV로 복사</button>
+        <button id="aclearlog" type="button">기록 모두 지우기</button>
+      </div>
+      <p class="hint" id="alogmsg">기록은 이 기기에만 저장돼요.</p>
+    </section>
+
+    <details>
+      <summary>촬영 요령</summary>
+      <ul>
+        <li>잎이 펼쳐진 방향과 직각인 옆에서 찍으세요. 잎이 카메라 쪽으로 기울어 있으면 각도가 실제와 다르게 찍혀요.</li>
+        <li>폰을 수직으로 세워서 찍으세요. 폰이 기울면 그만큼 각도가 틀어져요.</li>
+        <li>잎은 휘어지니까 ③을 어디에 찍을지(예: 잎 밑에서 몇 cm) 자원끼리 같게 정해 두세요.</li>
+        <li>배경이 단순할수록(배경판 등) 점을 찍기 쉬워요.</li>
+      </ul>
+    </details>
+  </section>
+
+</main>
+<nav class="homenav" id="homenav" aria-label="메인 메뉴">
+  <button type="button" id="navhome" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>조사</button>
+  <button type="button" id="navlog" data-soon="전체 기록"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>기록</button>
+  <button type="button" id="navbk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>백업</button>
+</nav>
+<section class="actsheet" id="actsheet" hidden aria-label="촬영과 저장">
+  <div class="in">
+    <div class="top">
+      <div style="min-width:0">
+        <button type="button" class="idl" id="actid" aria-label="자원번호와 반복 고치기">자원번호 없음 · 반복 1</button>
+        <div aria-live="polite"><span class="val" id="actval">–</span><span class="vlab" id="actlab"></span></div>
+      </div>
+      <div class="src">
+        <button type="button" id="actcam" aria-label="카메라로 찍기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>카메라</button>
+        <button type="button" id="actgal" aria-label="갤러리에서 고르기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M4 16l5-5 4 4 3-3 4 4"/></svg>앨범</button>
+      </div>
+    </div>
+    <button type="button" class="primary go" id="actsave">기록 저장</button>
+  </div>
+</section>
+
+
+<script>
+// ---- 0.12 training data: photo + final points kept on this phone (IndexedDB), sent only as a zip the user shares ----
+window.TrainStore = (function () {
+  const DB = 'pgbl-train', OS = 'items', ON = 'rice-train-on', VER = '0.13.1';
+  let dbp = null;
+  function db() {
+    if (!dbp) dbp = new Promise((res, rej) => {
+      const r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(OS, { keyPath: 'id' });
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    return dbp;
+  }
+  function tx(mode, fn) {
+    return db().then(d => new Promise((res, rej) => {
+      const t = d.transaction(OS, mode), st = t.objectStore(OS), out = fn(st);
+      t.oncomplete = () => res(out && out.result !== undefined ? out.result : out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    }));
+  }
+  function on() { try { return localStorage.getItem(ON) !== '0'; } catch (e) { return true; } }
+  // re-encode at full resolution: same pixels, no EXIF (GPS, device) carried over
+  function clean(img) {
+    return new Promise(res => {
+      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      c.toBlob(b => res(b), 'image/jpeg', 0.92);
+    });
+  }
+  function newId(d) {
+    const z = n => String(n).padStart(2, '0');
+    return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '_' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + '_' + Math.random().toString(36).slice(2, 6);
+  }
+  async function add(img, lab) {
+    try {
+      const blob = await clean(img); if (!blob) return { ok: false, why: '사진을 만들지 못했어요' };
+      const id = newId(new Date());
+      const labels = Object.assign({ id, app: 'PGBL phenotyping', app_version: VER, image: { file: 'images/' + id + '.jpg', width: img.naturalWidth, height: img.naturalHeight, coords: 'pixels of this image, origin top-left' } }, lab);
+      await tx('readwrite', st => st.put({ id, tool: lab.tool, acc: lab.acc, rep: lab.rep, date: lab.date, total: lab.total, blob, labels }));
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      refresh();
+      return { ok: true };
+    } catch (e) { return { ok: false, why: (e && e.name === 'QuotaExceededError') ? '폰 저장 공간이 부족해요' : '보관 공간을 열 수 없어요' }; }
+  }
+  const all = () => tx('readonly', st => st.getAll());
+  const clear = () => tx('readwrite', st => st.clear());
+
+  // minimal ZIP writer (stored, no compression; JPEGs don't shrink anyway)
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u) { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  async function zip(files) {
+    const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+    const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF, dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+    for (const f of files) {
+      const name = enc.encode(f.name), data = f.data instanceof Uint8Array ? f.data : new Uint8Array(await f.data.arrayBuffer()), crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, dt, true); h.setUint16(12, dd, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true);
+      h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      parts.push(h, name, data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, dt, true); c.setUint16(14, dd, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+      c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      cen.push(c, name);
+      off += 30 + name.length + data.length;
+    }
+    const csize = cen.reduce((a, x) => a + (x.byteLength !== undefined ? x.byteLength : x.length), 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+    return new Blob(parts.concat(cen, [e]), { type: 'application/zip' });
+  }
+  function q(v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  async function bundle() {
+    const items = (await all()).sort((a, b) => a.id < b.id ? -1 : 1);
+    if (!items.length) return null;
+    const enc = new TextEncoder(), files = [], rows = [['id', 'tool', 'source_file', 'accession', 'rep', 'date', 'value', 'n_before', 'n_after', 'n_edited', 'image', 'labels'].join(',')];
+    for (const it of items) {
+      const L = it.labels;
+      files.push({ name: 'images/' + it.id + '.jpg', data: it.blob });
+      files.push({ name: 'labels/' + it.id + '.json', data: enc.encode(JSON.stringify(L, null, 1)) });
+      const val = L.total != null ? L.total : (L.value && typeof L.value === 'object' ? Object.values(L.value)[0] : L.value);
+      const nb = L.before && L.before.points ? L.before.points.length : '', na = L.after && L.after.points ? L.after.points.length : '';
+      rows.push([it.id, L.tool, L.source_file || '', L.acc, L.rep, L.date, val == null ? '' : (typeof val === 'number' ? +val.toFixed(4) : val), nb, na, L.n_edited == null ? '' : L.n_edited,
+        'images/' + it.id + '.jpg', 'labels/' + it.id + '.json'].map(q).join(','));
+    }
+    files.unshift({ name: 'index.csv', data: enc.encode('﻿' + rows.join('\n') + '\n') });
+    files.unshift({ name: 'README.txt', data: enc.encode([
+      'PGBL phenotyping training data (app ' + VER + ')',
+      'index.csv : one row per saved record. source_file = original photo file name (use it to join field data).',
+      'images/   : the photo as measured, full resolution, metadata (GPS, device) removed.',
+      'labels/   : one JSON per record. All coordinates are pixels of the image in images/, origin top-left.',
+      '  before.points = what the program found automatically (before the user edited anything)',
+      '  after.points  = the final labels after the user edited them',
+      '  per point: src = auto | added | moved ; class (seed/panicle) = filled | sterile | unsure | null ; role (shape/angle) names the point',
+      '  tool = panicle_count | seed_count | grain_shape_single | grain_shape_batch | leaf_angle | leaf_color', ''].join('\n')) });
+    const d = new Date(), z = n => String(n).padStart(2, '0');
+    return { blob: await zip(files), n: items.length, name: 'PGBL_train_' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '_' + z(d.getHours()) + z(d.getMinutes()) + '.zip' };
+  }
+  async function refresh() {
+    const el = document.getElementById('trainstat'); if (!el) return;
+    try {
+      const items = await all(); const mb = items.reduce((a, x) => a + (x.blob ? x.blob.size : 0), 0) / 1048576;
+      const by = {}; items.forEach(x => { by[x.tool] = (by[x.tool] || 0) + 1; });
+      const nm = { leaf_color: '잎색', panicle_count: '이삭', seed_count: '종자', grain_shape_single: '립형 개별', grain_shape_batch: '립형 단체', leaf_angle: '각도' };
+      el.textContent = items.length ? '보관한 자료 ' + items.length + '건 (' + mb.toFixed(1) + ' MB) · ' + Object.keys(by).map(k => (nm[k] || k) + ' ' + by[k]).join(' · ') : '보관한 자료 없음';
+    } catch (e) { el.textContent = '이 브라우저에서는 학습 자료를 보관할 수 없어요.'; }
+  }
+  function wire() {
+    const $ = id => document.getElementById(id), msg = t => { $('trainmsg').textContent = t; };
+    if (!$('traincard')) return;
+    $('trainon').checked = on();
+    $('trainon').addEventListener('change', e => { try { localStorage.setItem(ON, e.target.checked ? '1' : '0'); } catch (x) {} });
+    $('trainsend').addEventListener('click', async () => {
+      msg('파일을 만드는 중…');
+      let b; try { b = await bundle(); } catch (e) { msg('파일을 만들지 못했어요.'); return; }
+      if (!b) { msg('보낼 자료가 없어요.'); return; }
+      const file = new File([b.blob], b.name, { type: 'application/zip' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: b.name }); msg(b.n + '건을 보냈어요. 받은 쪽에서 파일이 열리는지 확인한 뒤 "모두 지우기"로 정리하세요.'); return; }
+        catch (e) { if (e && e.name === 'AbortError') { msg('보내기를 취소했어요.'); return; } }
+      }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = b.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      msg(b.n + '건을 ' + b.name + ' 파일로 저장했어요. 이 파일을 메일이나 메신저로 보내 주세요.');
+    });
+    $('trainclear').addEventListener('click', async ev => {
+      const b = ev.currentTarget;
+      if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = '한 번 더 누르면 모두 지워져요'; setTimeout(() => { if (b.dataset.armed) { delete b.dataset.armed; b.textContent = '보관 자료 모두 지우기'; } }, 4000); return; }
+      delete b.dataset.armed; b.textContent = '보관 자료 모두 지우기';
+      try { await clear(); msg('보관 자료를 모두 지웠어요.'); } catch (e) { msg('지우지 못했어요.'); }
+      refresh();
+    });
+    refresh();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+  return { on, add, refresh, bundle };
+})();
+</script>
+<script>
+// ---- 0.11 bottom action sheet: camera / album / save + live value for each measure view ----
+(function () {
+  const $ = id => document.getElementById(id);
+  const CFG = {
+    leaf:  { cam: 'photo',  gal: 'photo2',   save: 'save',  val: 'dgci',   lab: 'DGCI', acc: 'acc',  rep: 'rep' },
+    grain: { cam: 'gphoto', gal: 'ggallery', save: 'gsave', val: 'gcount', lab: '립',   acc: 'gacc', rep: 'grep' },
+    seed:  { cam: 'sphoto', gal: 'sgallery', save: 'ssave', val: 'scount', lab: '개',   acc: 'sacc', rep: 'srep' },
+    shapeone:  { cam: 'hphoto', gal: 'hgallery', save: 'hsave', val: 'hratio', lab: '장폭비', acc: 'hacc', rep: 'hrep' },
+    shapemany: { cam: 'qphoto', gal: 'qgallery', save: 'qsave', val: 'qn',     lab: '립',     acc: 'qacc', rep: 'qrep' },
+    angle: { cam: 'aphoto', gal: 'agallery', save: 'asave', val: 'aval',   lab: '',     acc: 'aacc', rep: 'arep' }
+  };
+  let view = 'home', raf = 0;
+  function cfg() {
+    if (view === 'shape') { const hp = $('hpane'); return CFG[hp && !hp.hidden ? 'shapeone' : 'shapemany']; }
+    return CFG[view];
+  }
+  function update() {
+    raf = 0;
+    const c = cfg(), sh = $('actsheet');
+    if (!sh) return;
+    if (!c) { sh.hidden = true; document.body.classList.remove('has-act'); return; }
+    sh.hidden = false; document.body.classList.add('has-act');
+    const v = $(c.val), a = $(c.acc), r = $(c.rep);
+    $('actval').textContent = v ? (v.textContent.trim() || '–') : '–';
+    $('actlab').textContent = c.lab;
+    $('actid').textContent = ((a && a.value.trim()) || '자원번호 없음') + ' · 반복 ' + ((r && r.value) || '1');
+    const sv = $(c.save); $('actsave').disabled = !!(sv && sv.disabled);
+  }
+  function soon() { if (!raf) raf = requestAnimationFrame(update); }
+  window.__act = v => { view = v; update(); };
+  const click = k => () => { const c = cfg(); const el = c && $(c[k]); if (el) el.click(); };
+  $('actcam').addEventListener('click', click('cam'));
+  $('actgal').addEventListener('click', click('gal'));
+  $('actsave').addEventListener('click', () => { click('save')(); setTimeout(update, 0); });
+  $('actid').addEventListener('click', () => { const c = cfg(), a = c && $(c.acc); if (a) { a.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => a.focus({ preventScroll: true }), 350); } });
+  document.addEventListener('input', soon, true);
+  document.addEventListener('change', soon, true);
+  document.addEventListener('click', soon, true);
+  new MutationObserver(soon).observe(document.querySelector('main'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'disabled'] });
+  $('navhome').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  $('navbk').addEventListener('click', () => $('backupcard').scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  $('navlog').addEventListener('click', () => { const m = $('soonmsg'); setTimeout(() => m.scrollIntoView({ block: 'center', behavior: 'smooth' }), 0); });
+})();
+</script>
+<script>
+// Accession number + repeat: repeat goes up by one on every save, back to 1 when the accession changes.
+function keepTrain(img, lab, say, base) {
+  if (!(window.TrainStore && TrainStore.on() && img)) return;
+  TrainStore.add(img, lab).then(r => { if (r) say(base + (r.ok ? ' 사진과 좌표도 학습 자료로 보관했어요.' : ' (학습 자료는 보관 못 함: ' + r.why + ')')); });
+}
+function setupIds(acc, rep, key) {
+  try { const v = JSON.parse(localStorage.getItem(key) || 'null'); if (v) { acc.value = v.acc || ''; rep.value = v.rep || 1; } } catch (e) {}
+  let lastAcc = acc.value.trim();
+  const persist = () => { try { localStorage.setItem(key, JSON.stringify({ acc: acc.value, rep: +rep.value || 1 })); } catch (e) {} };
+  acc.addEventListener('change', () => { if (acc.value.trim() !== lastAcc) { rep.value = 1; lastAcc = acc.value.trim(); } persist(); });
+  rep.addEventListener('change', () => { if (!(parseInt(rep.value) >= 1)) rep.value = 1; persist(); });
+  return {
+    get: () => ({ acc: acc.value.trim(), rep: Math.max(1, parseInt(rep.value) || 1) }),
+    advance: () => { rep.value = Math.max(1, parseInt(rep.value) || 1) + 1; lastAcc = acc.value.trim(); persist(); }
+  };
+}
+function stamp(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + d.toTimeString().slice(0, 5);
+}
+function csvq(s) { return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; }
+(function () {
+  const view = document.getElementById('view');
+  const ctx = view.getContext('2d', { willReadFrequently: true });
+  const src = document.createElement('canvas');
+  const sctx = src.getContext('2d', { willReadFrequently: true });
+  const MAXDIM = 900;
+  const STORE = 'rice-leaf-color-log';
+
+  let pixels = null;          // original ImageData
+  let mode = 'auto';
+  let samples = [];           // manual tap points {x,y}
+  let white = null;           // {rgb:[r,g,b], x, y}
+  let last = null;            // last analysis result
+  let isExample = true, leafImg = null, leafName = '';
+  const BASEKEY = 'rice-leaf-color-base';
+  let base = loadBase();     // reference reading {label,dgci,hex,wb,time}
+
+  const hints = {
+    auto: '초록 화소를 자동으로 골라 평균을 내요. 어둡게 가려진 부분은 분석에서 빠진 곳이에요.',
+    manual: '잎에서 재고 싶은 지점을 탭하세요. 여러 번 탭하면 지점들을 합쳐 평균을 내요.',
+    white: '사진 속 흰 종이를 탭하면 그 색을 흰색 기준으로 삼아 보정해요.'
+  };
+
+  function radius() { return Math.max(6, Math.round(src.width * 0.018)); }
+
+  function setImage(drawFn, w, h, example) {
+    const s = Math.min(1, MAXDIM / Math.max(w, h));
+    src.width = Math.round(w * s); src.height = Math.round(h * s);
+    view.width = src.width; view.height = src.height;
+    drawFn(sctx, src.width, src.height);
+    pixels = sctx.getImageData(0, 0, src.width, src.height);
+    samples = []; white = null; isExample = example;
+    document.getElementById('tag').hidden = !example;
+    analyze();
+  }
+
+  function drawExample(c, w, h) {
+    // Illustrative leaf on a grey field card, plus a white paper strip.
+    c.fillStyle = '#b9b4a6'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#f2f1ec'; c.fillRect(w * 0.78, h * 0.08, w * 0.17, h * 0.3);
+    c.save(); c.translate(w * 0.08, h * 0.78); c.rotate(-0.42);
+    const L = w * 0.88, W = h * 0.13;
+    const g = c.createLinearGradient(0, -W, 0, W);
+    g.addColorStop(0, '#3f7a2c'); g.addColorStop(0.5, '#4f8f35'); g.addColorStop(1, '#376c27');
+    c.fillStyle = g; c.beginPath(); c.moveTo(0, -W * 0.45);
+    c.quadraticCurveTo(L * 0.55, -W * 0.75, L, 0);
+    c.quadraticCurveTo(L * 0.55, W * 0.75, 0, W * 0.45); c.closePath(); c.fill();
+    c.strokeStyle = '#8fb26a'; c.lineWidth = Math.max(2, W * 0.06);
+    c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(L * 0.6, 0, L * 0.97, 0); c.stroke();
+    c.restore();
+  }
+
+  function gains() {
+    if (!white) return [1, 1, 1];
+    return white.rgb.map(v => 240 / Math.max(v, 1));
+  }
+
+  function isLeaf(r, g, b) {
+    const s = r + g + b;
+    if (s < 45 || s > 735) return false;
+    const exg = (2 * g - r - b) / s;
+    return exg > 0.06 && g > r;
+  }
+
+  function inSamples(x, y, r2) {
+    for (const p of samples) { const dx = x - p.x, dy = y - p.y; if (dx * dx + dy * dy <= r2) return true; }
+    return false;
+  }
+
+  function hsv(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0;
+    if (d) {
+      if (mx === r) h = ((g - b) / d) % 6;
+      else if (mx === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60; if (h < 0) h += 360;
+    }
+    return [h, mx ? d / mx : 0, mx];
+  }
+
+  function analyze() {
+    if (!pixels) return;
+    const { data, width, height } = pixels;
+    const [gr, gg, gb] = gains();
+    const out = ctx.createImageData(width, height);
+    const o = out.data;
+    const r2 = radius() * radius();
+    let sr = 0, sg = 0, sb = 0, n = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        const r = Math.min(255, data[i] * gr), g = Math.min(255, data[i + 1] * gg), b = Math.min(255, data[i + 2] * gb);
+        const use = mode === 'manual' ? inSamples(x, y, r2) : (mode === 'auto' ? isLeaf(r, g, b) : false);
+        if (use) { sr += r; sg += g; sb += b; n++; }
+        const dim = mode === 'auto' && !use;
+        o[i] = dim ? data[i] * 0.35 : data[i];
+        o[i + 1] = dim ? data[i + 1] * 0.35 : data[i + 1];
+        o[i + 2] = dim ? data[i + 2] * 0.35 : data[i + 2];
+        o[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(out, 0, 0);
+    drawMarks();
+    if (mode === 'white') { render(last); return; }
+    if (!n) { last = null; render(null); return; }
+    const R = sr / n, G = sg / n, B = sb / n;
+    const [h, s, v] = hsv(R, G, B);
+    const dgci = ((h - 60) / 60 + (1 - s) + (1 - v)) / 3;
+    last = { R, G, B, h, s, v, dgci, n, share: n / (width * height) };
+    render(last);
+  }
+
+  function drawMarks() {
+    const rad = radius();
+    ctx.lineWidth = Math.max(2, rad * 0.25);
+    for (const p of samples) {
+      ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#1b3a1e'; ctx.lineWidth = Math.max(1, rad * 0.1);
+      ctx.beginPath(); ctx.arc(p.x, p.y, rad + ctx.lineWidth, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = Math.max(2, rad * 0.25);
+    }
+    if (white) {
+      ctx.strokeStyle = '#d04a1a'; ctx.strokeRect(white.x - rad, white.y - rad, rad * 2, rad * 2);
+    }
+  }
+
+  function pinPos(dgci) { return Math.max(0, Math.min(1, (dgci - 0.2) / 0.6)) * 100; }
+  function loadBase() { try { return JSON.parse(localStorage.getItem(BASEKEY) || 'null'); } catch (e) { return null; } }
+  function saveBase() { try { base ? localStorage.setItem(BASEKEY, JSON.stringify(base)) : localStorage.removeItem(BASEKEY); } catch (e) {} }
+  function setBase(b) { base = b; saveBase(); analyze(); }
+  function signed(x, d) { return (x >= 0 ? '+' : '') + x.toFixed(d); }
+
+  function renderBase(res) {
+    const info = document.getElementById('baseinfo'), sw = document.getElementById('baseswatch');
+    const dl = document.getElementById('delta'), bp = document.getElementById('basepin');
+    if (!base) {
+      info.textContent = '설정 안 됨. 기준 잎을 측정한 뒤 "지금 값을 기준으로"를 누르세요.';
+      sw.style.background = 'transparent'; dl.hidden = true; bp.hidden = true; return;
+    }
+    info.textContent = base.label + ' · DGCI ' + base.dgci.toFixed(3) + (base.wb ? ' · 흰색 보정' : '');
+    sw.style.background = base.hex;
+    bp.hidden = false; bp.style.left = pinPos(base.dgci) + '%';
+    if (!res) { dl.hidden = true; return; }
+    const d = res.dgci - base.dgci, pct = base.dgci ? d / base.dgci * 100 : 0;
+    dl.hidden = false;
+    dl.className = 'delta ' + (d > 0 ? 'darker' : d < 0 ? 'lighter' : '');
+    const dir = d > 0 ? '더 진한 초록' : d < 0 ? '더 연한 초록' : '같음';
+    dl.textContent = '기준보다 ' + dir + ' · ΔDGCI ' + signed(d, 3) + ' (' + signed(pct, 1) + '%)';
+  }
+
+  function deltaCell(r) { return r.base ? signed(r.dgci - r.base.dgci, 3) : '–'; }
+
+  function hex(R, G, B) { return '#' + [R, G, B].map(v => Math.round(v).toString(16).padStart(2, '0')).join(''); }
+
+  function render(res) {
+    const warn = document.getElementById('warn');
+    document.getElementById('wbstate').textContent = white
+      ? '흰색 보정: 적용 중 (기준 RGB ' + white.rgb.map(Math.round).join(', ') + ')'
+      : '흰색 보정: 없음';
+    if (!res) {
+      ['dgci', 'rgb', 'hue', 'sv', 'npx'].forEach(id => document.getElementById(id).textContent = '–');
+      document.getElementById('swatch').style.background = 'transparent';
+      warn.hidden = false;
+      warn.textContent = mode === 'manual' ? '잎 위를 탭해서 측정할 지점을 지정하세요.' : '잎으로 인식된 화소가 없어요. "직접 지정"으로 잎을 탭해 보세요.';
+      renderBase(null);
+      return;
+    }
+    document.getElementById('dgci').textContent = res.dgci.toFixed(3);
+    document.getElementById('swatch').style.background = hex(res.R, res.G, res.B);
+    document.getElementById('rgb').textContent = [res.R, res.G, res.B].map(Math.round).join(', ');
+    document.getElementById('hue').textContent = res.h.toFixed(1) + '°';
+    document.getElementById('sv').textContent = res.s.toFixed(2) + ' · ' + res.v.toFixed(2);
+    document.getElementById('npx').textContent = res.n.toLocaleString() + ' (' + (res.share * 100).toFixed(1) + '%)';
+    document.getElementById('pin').style.left = pinPos(res.dgci) + '%';
+    const notes = [];
+    if (mode === 'auto' && res.share < 0.03) notes.push('잎으로 인식된 부분이 적어요. 잎을 더 크게 찍거나 직접 지정을 써 보세요.');
+    if (res.v > 0.92) notes.push('밝기가 매우 높아 빛 반사가 섞였을 수 있어요.');
+    if (res.v < 0.15) notes.push('사진이 너무 어두워요.');
+    if (base && !!white !== !!base.wb) notes.push('기준과 흰색 보정 여부가 달라서 비교가 부정확할 수 있어요.');
+    warn.hidden = !notes.length; warn.textContent = notes.join(' ');
+    renderBase(res);
+  }
+
+  function canvasPoint(ev) {
+    const rect = view.getBoundingClientRect();
+    return { x: Math.round((ev.clientX - rect.left) * view.width / rect.width),
+             y: Math.round((ev.clientY - rect.top) * view.height / rect.height) };
+  }
+
+  view.addEventListener('click', ev => {
+    if (!pixels) return;
+    const p = canvasPoint(ev);
+    if (mode === 'manual') { samples.push(p); analyze(); }
+    else if (mode === 'white') {
+      const rad = radius(), { data, width, height } = pixels;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let y = Math.max(0, p.y - rad); y < Math.min(height, p.y + rad); y++)
+        for (let x = Math.max(0, p.x - rad); x < Math.min(width, p.x + rad); x++) {
+          const i = (y * width + x) * 4; r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
+        }
+      if (!n) return;
+      const rgb = [r / n, g / n, b / n];
+      if (Math.min(...rgb) < 120) {
+        const w = document.getElementById('warn'); w.hidden = false;
+        w.textContent = '탭한 곳이 흰색으로 보기엔 어두워요. 흰 종이 부분을 다시 탭하세요.';
+        return;
+      }
+      white = { rgb, x: p.x, y: p.y };
+      document.getElementById('m-auto').checked = true; setMode('auto');
+    }
+  });
+
+  function setMode(m) { mode = m; document.getElementById('modehint').textContent = hints[m]; analyze(); }
+  document.querySelectorAll('input[name="mode"]').forEach(el => el.addEventListener('change', () => setMode(el.value)));
+  document.getElementById('clearpts').addEventListener('click', () => { samples = []; analyze(); });
+  document.getElementById('clearwhite').addEventListener('click', () => { white = null; analyze(); });
+  document.getElementById('setbase').addEventListener('click', () => {
+    if (!last) {
+      const w = document.getElementById('warn'); w.hidden = false;
+      w.textContent = '기준으로 삼을 측정값이 없어요. 먼저 기준 잎을 측정하세요.'; return;
+    }
+    const d = new Date(), lab = document.getElementById('label').value.trim();
+    setBase({ label: (lab || ('기준 ' + d.toTimeString().slice(0, 5))) + (isExample ? ' (예시)' : ''),
+      dgci: last.dgci, hex: hex(last.R, last.G, last.B), wb: !!white,
+      time: d.toLocaleDateString('ko-KR', { month: '2-digit', day: '2-digit' }) + ' ' + d.toTimeString().slice(0, 5) });
+  });
+  document.getElementById('clearbase').addEventListener('click', () => setBase(null));
+
+  const onLeafPhoto = ev => {
+    const f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    const im = new Image();
+    im.onload = () => {
+      setImage((c, w, h) => c.drawImage(im, 0, 0, w, h), im.naturalWidth, im.naturalHeight, false);
+      leafImg = im; leafName = f.name;
+      URL.revokeObjectURL(url);
+      const lab = document.getElementById('label');
+      if (!lab.value) lab.value = f.name.replace(/\.[^.]+$/, '').slice(0, 40);
+    };
+    im.onerror = () => {
+      const w = document.getElementById('warn'); w.hidden = false;
+      w.textContent = '이 사진 형식을 열 수 없어요. JPG나 PNG로 다시 골라 주세요.';
+    };
+    im.src = url;
+    ev.target.value = '';
+  };
+  document.getElementById('photo').addEventListener('change', onLeafPhoto);
+  document.getElementById('photo2').addEventListener('change', onLeafPhoto);
+  document.getElementById('example').addEventListener('click', () => { leafImg = null; leafName = ''; setImage(drawExample, 800, 560, true); });
+
+  // Saved log (this device only)
+  function loadLog() { try { return JSON.parse(localStorage.getItem(STORE) || '[]'); } catch (e) { return []; } }
+  function saveLog(list) { try { localStorage.setItem(STORE, JSON.stringify(list)); return true; } catch (e) { return false; } }
+  let log = loadLog();
+  const ids = setupIds(document.getElementById('acc'), document.getElementById('rep'), 'rice-ids-leaf');
+
+  function drawLog() {
+    const box = document.getElementById('log');
+    if (!log.length) { box.innerHTML = '<p class="empty">저장한 측정이 여기에 쌓여요. 같은 조명에서 찍은 잎끼리 DGCI를 비교해 보세요.</p>'; return; }
+    const rows = log.map((r, i) =>
+      '<tr><td><span class="dot" style="background:' + r.hex + '"></span></td><td></td><td class="num">' + (r.rep || '') + '</td><td></td>' +
+      '<td class="num">' + r.dgci.toFixed(3) + '</td><td class="num">' + deltaCell(r) + '</td><td>' + (r.wb ? '예' : '아니요') + '</td>' +
+      '<td class="num">' + r.time + '</td><td><button type="button" data-base="' + i + '">기준으로</button> <button type="button" data-del="' + i + '" aria-label="이 기록 지우기">지우기</button></td></tr>').join('');
+    box.innerHTML = '<table><thead><tr><th></th><th>자원번호</th><th>반복</th><th>메모</th><th>DGCI</th><th>기준 대비</th><th>흰색 보정</th><th>시각</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
+    box.querySelectorAll('tbody tr').forEach((tr, i) => { tr.children[1].textContent = log[i].acc || ''; tr.children[3].textContent = log[i].label; });
+    box.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {
+      log.splice(+b.dataset.del, 1); saveLog(log); drawLog();
+    }));
+    box.querySelectorAll('[data-base]').forEach(b => b.addEventListener('click', () => {
+      const r = log[+b.dataset.base];
+      setBase({ label: r.label, dgci: r.dgci, hex: r.hex, wb: r.wb, time: r.time });
+      msg('"' + r.label + '" 기록을 기준으로 정했어요.');
+    }));
+  }
+
+  function msg(t) { document.getElementById('logmsg').textContent = t; }
+
+  document.getElementById('save').addEventListener('click', () => {
+    if (!last) { msg('저장할 측정값이 없어요. 먼저 잎을 측정하세요.'); return; }
+    const d = new Date();
+    const label = document.getElementById('label').value.trim() + (isExample ? ' (예시)' : '');
+    const id = ids.get();
+    log.unshift({ acc: id.acc, rep: id.rep, date: stamp(d), label, dgci: last.dgci, hex: hex(last.R, last.G, last.B),
+      rgb: [last.R, last.G, last.B].map(Math.round), wb: !!white,
+      base: base ? { label: base.label, dgci: base.dgci } : null,
+      time: d.toLocaleDateString('ko-KR', { month: '2-digit', day: '2-digit' }) + ' ' + d.toTimeString().slice(0, 5) });
+    const said = saveLog(log) ? '저장했어요 (' + (id.acc || '자원번호 없음') + ' 반복 ' + id.rep + '). 기록은 이 기기에만 남아요.' : '저장이 막혀 있어 앱을 닫으면 기록이 사라져요.';
+    msg(said);
+    if (leafImg && !isExample) {
+      const k = leafImg.naturalWidth / src.width, P = q => ({ x: Math.round(q.x * k * 10) / 10, y: Math.round(q.y * k * 10) / 10 });
+      keepTrain(leafImg, {
+        tool: 'leaf_color', source_file: leafName, acc: id.acc, rep: id.rep, date: stamp(d), memo: label,
+        value: { dgci: last.dgci }, rgb: [last.R, last.G, last.B].map(Math.round), mode, white_balanced: !!white,
+        pixel_rule: mode === 'auto' ? 'auto: ExG=(2G-R-B)/(R+G+B) > 0.06 and G > R' : 'manual: circles around tapped points',
+        sample_radius_px: Math.round(radius() * k), white_point: white ? P(white) : null,
+        n_edited: samples.length,
+        before: { note: 'automatic mode has no points', points: [] },
+        after: { points: samples.map(q => Object.assign(P(q), { src: 'added', role: 'sample' })) }
+      }, msg, said);
+    }
+    ids.advance();
+    document.getElementById('label').value = '';
+    drawLog();
+  });
+
+  document.getElementById('clearlog').addEventListener('click', ev => {
+    const b = ev.currentTarget;
+    if (b.dataset.armed) { log = []; saveLog(log); drawLog(); b.textContent = '기록 모두 지우기'; delete b.dataset.armed; msg('기록을 모두 지웠어요.'); }
+    else { b.dataset.armed = '1'; b.textContent = '한 번 더 누르면 모두 지워져요'; setTimeout(() => { if (b.dataset.armed) { delete b.dataset.armed; b.textContent = '기록 모두 지우기'; } }, 4000); }
+  });
+
+  document.getElementById('copy').addEventListener('click', () => {
+    if (!log.length) { msg('복사할 기록이 없어요.'); return; }
+    const q = s => '"' + String(s).replace(/"/g, '""') + '"';
+    const csv = ['자원번호,반복,메모,DGCI,R,G,B,흰색보정,날짜시각,기준이름,기준DGCI,기준대비ΔDGCI,기준대비변화율%'].concat(log.map(r => {
+      const b = r.base, d = b ? r.dgci - b.dgci : 0;
+      return [q(r.acc || ''), r.rep || '', q(r.label), r.dgci.toFixed(4), r.rgb[0], r.rgb[1], r.rgb[2], r.wb ? 'Y' : 'N', r.date || r.time,
+        b ? q(b.label) : '', b ? b.dgci.toFixed(4) : '', b ? d.toFixed(4) : '', b && b.dgci ? (d / b.dgci * 100).toFixed(2) : ''].join(',');
+    })).join('\n');
+    const done = () => msg('CSV를 복사했어요. 엑셀이나 메모에 붙여넣기 하세요.');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(csv).then(done, () => msg('복사가 막혀 있어요. 기록 표를 길게 눌러 직접 복사해 주세요.'));
+    } else msg('복사가 막혀 있어요. 기록 표를 길게 눌러 직접 복사해 주세요.');
+  });
+
+  document.getElementById('modehint').textContent = hints.auto;
+  setImage(drawExample, 800, 560, true);
+  drawLog();
+})();
+</script>
+<script>
+// Grain counter core
+let K_REF = 7.0;   // grain-size reference (chamfer thickness, 90th pct) of the tuning photos
+function chamfer(m, W, H) {
+  const N = W * H, d = new Float32Array(N);
+  for (let i = 0; i < N; i++) d[i] = m[i] ? 1e9 : 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!d[i]) continue; let v = d[i];
+    if (x > 0) v = Math.min(v, d[i - 1] + 1); else v = Math.min(v, 1);
+    if (y > 0) v = Math.min(v, d[i - W] + 1); else v = Math.min(v, 1);
+    if (x > 0 && y > 0) v = Math.min(v, d[i - W - 1] + 1.4142); if (x < W - 1 && y > 0) v = Math.min(v, d[i - W + 1] + 1.4142);
+    d[i] = v; }
+  for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; if (!d[i]) continue; let v = d[i];
+    if (x < W - 1) v = Math.min(v, d[i + 1] + 1); else v = Math.min(v, 1);
+    if (y < H - 1) v = Math.min(v, d[i + W] + 1); else v = Math.min(v, 1);
+    if (x < W - 1 && y < H - 1) v = Math.min(v, d[i + W + 1] + 1.4142); if (x > 0 && y < H - 1) v = Math.min(v, d[i + W - 1] + 1.4142);
+    d[i] = v; }
+  return d;
+}
+// Grain counter: works on an RGBA (or RGB with stride) pixel array at working size.
+// Steps: blue board -> grain mask (R-B) -> clean -> LoG of grain-ness -> local maxima = grain centres.
+function grainPrep(data, W, H, stride, opt) {
+  opt = Object.assign({ blueMode: 'hue', thr: -15, open: null, k: null }, opt || {});
+  const N = W * H, st = stride || 4;
+  const R = new Float32Array(N), Gd = new Float32Array(N), Bd = new Float32Array(N);
+  for (let i = 0, j = 0; i < N; i++, j += st) { R[i] = data[j]; Gd[i] = data[j + 1]; Bd[i] = data[j + 2]; }
+
+  // integral-image box count of a 0/1 mask within radius rad (square window)
+  function boxCount(m, rad) {
+    const I = new Uint32Array((W + 1) * (H + 1));
+    for (let y = 0; y < H; y++) {
+      let row = 0;
+      for (let x = 0; x < W; x++) { row += m[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; }
+    }
+    const out = new Uint32Array(N);
+    for (let y = 0; y < H; y++) {
+      const y0 = Math.max(0, y - rad), y1 = Math.min(H, y + rad + 1);
+      for (let x = 0; x < W; x++) {
+        const x0 = Math.max(0, x - rad), x1 = Math.min(W, x + rad + 1);
+        out[y * W + x] = I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0];
+      }
+    }
+    return out;
+  }
+  function dilate(m, rad) { const c = boxCount(m, rad), o = new Uint8Array(N); for (let i = 0; i < N; i++) o[i] = c[i] > 0; return o; }
+  function erode(m, rad) {
+    const c = boxCount(m, rad), o = new Uint8Array(N);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const w = (Math.min(W, x + rad + 1) - Math.max(0, x - rad)) * (Math.min(H, y + rad + 1) - Math.max(0, y - rad));
+      o[y * W + x] = c[y * W + x] === w;
+    }
+    return o;
+  }
+
+  // 1. blue board, closed to swallow thin branches, then everything not reachable from the border
+  // backdrop: blue board, or a dark neutral sheet (black paper/cloth) - whichever covers more
+  const blue = new Uint8Array(N), dark = new Uint8Array(N); let nb = 0, nd = 0;
+  for (let i = 0; i < N; i++) {
+    blue[i] = opt.blueMode === 'hue' ? (Bd[i] - R[i]) > 22 && Bd[i] > Gd[i] + 6 : (Bd[i] - R[i]) > 60;
+    const mx = Math.max(R[i], Gd[i], Bd[i]), mn = Math.min(R[i], Gd[i], Bd[i]);
+    dark[i] = mx < 110 && mx - mn < 22 ? 1 : 0;
+    nb += blue[i]; nd += dark[i];
+  }
+  const mode = nb >= nd ? 'blue' : 'dark';
+  if (mode === 'dark') { for (let i = 0; i < N; i++) blue[i] = dark[i]; nb = nd; }
+  // typical backdrop red level (for the brightness rule on dark sheets)
+  let bgR = 0; { const h = new Uint32Array(256); let c = 0;
+    for (let i = 0; i < N; i += 7) if (blue[i]) { h[Math.min(255, R[i] | 0)]++; c++; }
+    let acc = 0; for (let v = 0; v < 256; v++) { acc += h[v]; if (acc >= c / 2) { bgR = v; break; } } }
+  let board;
+  if (nb / N > 0.15) {
+    const rad = Math.max(2, Math.round(Math.max(W, H) / 300));
+    const closed = erode(dilate(blue, rad), rad);
+    const seen = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0;
+    const push = i => { if (!seen[i] && !closed[i]) { seen[i] = 1; q[qt++] = i; } };
+    for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); }
+    for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
+    while (qh < qt) {
+      const i = q[qh++], x = i % W;
+      if (x > 0) push(i - 1); if (x < W - 1) push(i + 1); if (i >= W) push(i - W); if (i < N - W) push(i + W);
+    }
+    board = new Uint8Array(N); for (let i = 0; i < N; i++) board[i] = !seen[i];
+  } else { board = new Uint8Array(N).fill(1); }
+
+  // 2. grain pixels: warmer than blue (R-B) and not dark, inside the board; open 3x3
+  let g = new Uint8Array(N);
+  const rMin = mode === 'dark' ? bgR + 55 : 90;
+  for (let i = 0; i < N; i++) g[i] = (R[i] - Bd[i]) > opt.thr && R[i] > rMin && board[i];
+  // grain size: 90th percentile of the thickness at ridge points of the lightly cleaned mask.
+  // k = 1 for the tripod photos the rules were tuned on; everything below scales with k.
+  const g0 = g;
+  // measured size is shaky (overlapping grains look thick), so by default use image size
+  let k = opt.k || Math.max(W, H) / 1800;
+  if (opt.measureK) {
+    const g1 = dilate(erode(g0, 1), 1), d = chamfer(g1, W, H), vals = [];
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x, v = d[i]; if (v < 1) continue;
+      if (v >= d[i - 1] && v >= d[i + 1] && v >= d[i - W] && v >= d[i + W] && v >= d[i - W - 1] && v >= d[i - W + 1] && v >= d[i + W - 1] && v >= d[i + W + 1]) vals.push(v);
+    }
+    vals.sort((a, b) => a - b);
+    const p90 = vals.length ? vals[Math.floor(vals.length * 0.9)] : K_REF;
+    k = Math.max(0.3, Math.min(3, p90 / K_REF));
+  }
+  const op = opt.open || Math.max(1, Math.round(2 * k));
+  g = dilate(erode(g0, op), op);
+
+  // 3. drop specks (scaled to working size)
+  const minA = Math.round(50 * k * k);
+  const lab = new Int32Array(N), q = new Int32Array(N);
+  let nl = 0; const keep = [0];
+  for (let s = 0; s < N; s++) {
+    if (!g[s] || lab[s]) continue;
+    nl++; let qh = 0, qt = 0; q[qt++] = s; lab[s] = nl;
+    while (qh < qt) {
+      const i = q[qh++], x = i % W;
+      const nbs = [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W];
+      for (const j of nbs) if (j >= 0 && j < N && g[j] && !lab[j]) { lab[j] = nl; q[qt++] = j; }
+    }
+    keep.push(qt >= minA);
+  }
+  let area = 0;
+  for (let i = 0; i < N; i++) { g[i] = g[i] && keep[lab[i]] ? 1 : 0; area += g[i]; }
+
+  // 4. Laplacian of Gaussian of grain-ness (separable: Gxx*G + G*Gyy), sigma scaled to working size
+  const sigma = 4.5 * k;
+  const kr = Math.ceil(sigma * 4), k0 = [], k2 = [];
+  let ks = 0;
+  for (let k = -kr; k <= kr; k++) { const v = Math.exp(-k * k / (2 * sigma * sigma)); k0.push(v); ks += v; }
+  for (let k = -kr; k <= kr; k++) { const i = k + kr; k0[i] /= ks; k2.push(k0[i] * (k * k / (sigma ** 4) - 1 / (sigma * sigma))); }
+  // make the second-derivative kernel sum to zero, as a flat region must give zero
+  let m2 = 0; for (const v of k2) m2 += v; for (let i = 0; i < k2.length; i++) k2[i] -= m2 * k0[i];
+  const f = new Float32Array(N);
+  for (let i = 0; i < N; i++) f[i] = g[i] ? Math.max(0, R[i] - Bd[i] + 15) : 0;
+  const refl = (v, n) => v < 0 ? -v - 1 : (v >= n ? 2 * n - v - 1 : v);
+  function rows(src, ker) {
+    const o = new Float32Array(N);
+    for (let y = 0; y < H; y++) { const b = y * W;
+      for (let x = 0; x < W; x++) { let s = 0; for (let k = -kr; k <= kr; k++) s += src[b + refl(x + k, W)] * ker[k + kr]; o[b + x] = s; } }
+    return o;
+  }
+  function cols(src, ker) {
+    const o = new Float32Array(N);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let s = 0; for (let k = -kr; k <= kr; k++) s += src[refl(y + k, H) * W + x] * ker[k + kr]; o[y * W + x] = s; }
+    return o;
+  }
+  const a = cols(rows(f, k2), k0), c = cols(rows(f, k0), k2);
+  const L = new Float32Array(N); let Lmax = 0;
+  for (let i = 0; i < N; i++) { const v = -(a[i] + c[i]); L[i] = v; if (g[i] && v > Lmax) Lmax = v; }
+  return { W, H, mask: g, L, Lmax, area, board, blue, R, Gd, Bd, mode, bgR, k };
+}
+
+// Local maxima of L inside the mask: a point is a grain centre if it is the largest value
+// in its (2r+1)x(2r+1) window (same rule as skimage peak_local_max), strongest first.
+function grainPeaks(P, md) {
+  const { W, H, mask, L, Lmax } = P, N = W * H, thr = 0.1 * Lmax;
+  const r = Math.max(1, Math.round(md));
+  const Lm = new Float32Array(N);
+  for (let i = 0; i < N; i++) Lm[i] = mask[i] ? L[i] : -Infinity;
+  const t = new Float32Array(N), M = new Float32Array(N);
+  for (let y = 0; y < H; y++) { const b = y * W;
+    for (let x = 0; x < W; x++) { let m = -Infinity; const x0 = Math.max(0, x - r), x1 = Math.min(W - 1, x + r);
+      for (let xx = x0; xx <= x1; xx++) if (Lm[b + xx] > m) m = Lm[b + xx]; t[b + x] = m; } }
+  for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { let m = -Infinity; const y0 = Math.max(0, y - r), y1 = Math.min(H - 1, y + r);
+      for (let yy = y0; yy <= y1; yy++) if (t[yy * W + x] > m) m = t[yy * W + x]; M[y * W + x] = m; }
+  const cand = [];
+  for (let y = r; y < H - r; y++) for (let x = r; x < W - r; x++) {
+    const i = y * W + x; if (mask[i] && Lm[i] > thr && Lm[i] === M[i]) cand.push(i);
+  }
+  cand.sort((a, b) => L[b] - L[a]);
+  const out = [];
+  for (const i of cand) {
+    const x = i % W, y = (i / W) | 0;
+    if (out.some(p => Math.abs(p.x - x) <= r && Math.abs(p.y - y) <= r)) continue;  // equal-height ties
+    out.push({ x, y });
+  }
+  return out;
+}
+
+
+// Split the panicle into primary branches.
+// plant = non-blue pixels on the board; the main axis is either traced by the user (axisPts)
+// or found as the shortest path through the plant from its lowest to its highest pixel.
+// Only the bare (thin) parts of the axis are cut, so each piece left is one primary branch.
+let PLANT_DROP = 20, PLANT_DROP_DARK = 18;
+function branchSplit(P, axisPts) {
+  const { W, H, board, blue, mask } = P, N = W * H, sc = P.k;
+  // plant = clearly less blue than the local background (keeps thin branches that blend with blue)
+  const bn = new Float32Array(N);
+  // "backdrop-likeness": high on the backdrop, low on the plant
+  if (P.mode === 'dark') for (let i = 0; i < N; i++) bn[i] = -((P.R[i] + P.Gd[i] + P.Bd[i]) / 3 + (P.R[i] - P.Bd[i]));
+  else for (let i = 0; i < N; i++) bn[i] = P.Bd[i] - Math.max(P.R[i], P.Gd[i]);
+  const drop = P.mode === 'dark' ? PLANT_DROP_DARK : PLANT_DROP;
+  const rad = Math.max(8, Math.round(25 * sc));
+  const I = new Float64Array((W + 1) * (H + 1));
+  for (let y = 0; y < H; y++) { let row = 0;
+    for (let x = 0; x < W; x++) { row += bn[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; } }
+  // stay a little inside the board so its shaded rim is not taken as plant
+  const boardIn = new Uint8Array(N);
+  { const e = Math.max(3, Math.round(12 * sc)), J = new Uint32Array((W + 1) * (H + 1));
+    for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += board[y * W + x] ? 0 : 1; J[(y + 1) * (W + 1) + x + 1] = J[y * (W + 1) + x + 1] + row; } }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (x < e || y < e || x >= W - e || y >= H - e) continue;
+      const c = J[(y + e + 1) * (W + 1) + x + e + 1] - J[(y - e) * (W + 1) + x + e + 1] - J[(y + e + 1) * (W + 1) + x - e] + J[(y - e) * (W + 1) + x - e];
+      boardIn[y * W + x] = c === 0 ? 1 : 0; } }
+  let plant = new Uint8Array(N);
+  for (let y = 0; y < H; y++) { const y0 = Math.max(0, y - rad), y1 = Math.min(H, y + rad + 1);
+    for (let x = 0; x < W; x++) { const x0 = Math.max(0, x - rad), x1 = Math.min(W, x + rad + 1);
+      const mean = (I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+      const i = y * W + x; plant[i] = boardIn[i] && bn[i] < mean - drop ? 1 : 0; } }
+  // bridge one- or two-pixel breaks in thin branches (small closing)
+  { const r = Math.max(1, Math.round(2 * sc));
+    const box = (m, rr) => { const I2 = new Uint32Array((W + 1) * (H + 1));
+      for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += m[y * W + x]; I2[(y + 1) * (W + 1) + x + 1] = I2[y * (W + 1) + x + 1] + row; } }
+      return (x, y) => { const x0 = Math.max(0, x - rr), x1 = Math.min(W, x + rr + 1), y0 = Math.max(0, y - rr), y1 = Math.min(H, y + rr + 1);
+        return [I2[y1 * (W + 1) + x1] - I2[y0 * (W + 1) + x1] - I2[y1 * (W + 1) + x0] + I2[y0 * (W + 1) + x0], (x1 - x0) * (y1 - y0)]; }; };
+    const f1 = box(plant, r), dil = new Uint8Array(N);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) dil[y * W + x] = f1(x, y)[0] > 0;
+    const f2 = box(dil, r);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const [c, w] = f2(x, y); plant[y * W + x] = c === w && board[y * W + x] ? 1 : 0; } }
+  const q = new Int32Array(N);
+  const nb8 = [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1];
+  // chamfer distance to background (thickness)
+  const dt = new Float32Array(N);
+  for (let i = 0; i < N; i++) dt[i] = plant[i] ? 1e9 : 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!dt[i]) continue;
+    let v = dt[i];
+    if (x > 0) v = Math.min(v, dt[i - 1] + 1); if (y > 0) v = Math.min(v, dt[i - W] + 1);
+    if (x > 0 && y > 0) v = Math.min(v, dt[i - W - 1] + 1.414); if (x < W - 1 && y > 0) v = Math.min(v, dt[i - W + 1] + 1.414);
+    if (x === 0 || y === 0 || x === W - 1) v = Math.min(v, 1);
+    dt[i] = v; }
+  for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; if (!dt[i]) continue;
+    let v = dt[i];
+    if (x < W - 1) v = Math.min(v, dt[i + 1] + 1); if (y < H - 1) v = Math.min(v, dt[i + W] + 1);
+    if (x < W - 1 && y < H - 1) v = Math.min(v, dt[i + W + 1] + 1.414); if (x > 0 && y < H - 1) v = Math.min(v, dt[i + W - 1] + 1.414);
+    dt[i] = v; }
+
+  // axis path as a list of points
+  let path = [];
+  if (axisPts && axisPts.length >= 2) {
+    for (let k = 1; k < axisPts.length; k++) {
+      const a = axisPts[k - 1], b = axisPts[k], n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y));
+      for (let t = 0; t <= n; t++) path.push({ x: Math.round(a.x + (b.x - a.x) * t / n), y: Math.round(a.y + (b.y - a.y) * t / n) });
+    }
+  } else {
+    // work inside the plant piece that holds the most grain pixels
+    const cl = new Int32Array(N); let nc = 0, bestC = 0, bestG = -1;
+    for (let s0 = 0; s0 < N; s0++) { if (!plant[s0] || cl[s0]) continue; nc++; let qh = 0, qt = 0, gp = 0; q[qt++] = s0; cl[s0] = nc;
+      while (qh < qt) { const i = q[qh++], x = i % W; if (mask[i]) gp++;
+        for (const d of nb8) { const j = i + d; if (j < 0 || j >= N || Math.abs(j % W - x) > 1) continue; if (plant[j] && !cl[j]) { cl[j] = nc; q[qt++] = j; } } }
+      if (gp > bestG) { bestG = gp; bestC = nc; } }
+    let lo = -1, hi = -1;
+    for (let i = N - 1; i >= 0; i--) if (cl[i] === bestC) { lo = i; break; }
+    for (let i = 0; i < N; i++) if (cl[i] === bestC) { hi = i; break; }
+    if (lo < 0) return null;
+    // Dijkstra-lite: BFS that prefers thin pixels is overkill; plain 8-BFS hugs the rachis well enough
+    const par = new Int32Array(N).fill(-1); let qh = 0, qt = 0; q[qt++] = lo; par[lo] = lo;
+    while (qh < qt) { const i = q[qh++], x = i % W; if (i === hi) break;
+      for (const d of nb8) { const j = i + d; if (j < 0 || j >= N || Math.abs(j % W - x) > 1) continue;
+        if (cl[j] === bestC && par[j] < 0) { par[j] = i; q[qt++] = j; } } }
+    if (par[hi] < 0) return null;
+    for (let i = hi; ; i = par[i]) { path.push({ x: i % W, y: (i / W) | 0 }); if (i === lo) break; }
+    path.reverse();                                  // base -> tip
+  }
+
+  // cut a disc around every axis point that has (almost) no grain pixels under it
+  const rc = Math.max(3, Math.round(6 * sc)), maxG = Math.round(4 * sc * sc) + 1;
+  const cut = new Uint8Array(N);
+  for (const p of path) {
+    let gcount = 0;
+    for (let dy = -rc; dy <= rc && gcount <= maxG; dy++) for (let dx = -rc; dx <= rc; dx++) {
+      const x = p.x + dx, y = p.y + dy; if (x < 0 || y < 0 || x >= W || y >= H || dx * dx + dy * dy > rc * rc) continue;
+      gcount += mask[y * W + x]; }
+    if (gcount > maxG) continue;
+    for (let dy = -rc; dy <= rc; dy++) for (let dx = -rc; dx <= rc; dx++) {
+      const x = p.x + dx, y = p.y + dy; if (x < 0 || y < 0 || x >= W || y >= H || dx * dx + dy * dy > rc * rc) continue;
+      cut[y * W + x] = 1; }
+  }
+
+  // pieces left = candidate branches; keep those holding grain pixels
+  const bl = new Int32Array(N); let nb = 0; const info = [null];
+  for (let s = 0; s < N; s++) {
+    if (!plant[s] || cut[s] || bl[s]) continue;
+    nb++; let qh = 0, qt = 0, gpx = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0; q[qt++] = s; bl[s] = nb;
+    while (qh < qt) { const i = q[qh++], x = i % W, yq = (i / W) | 0; if (mask[i]) gpx++;
+      sx += x; sy += yq; sxx += x * x; syy += yq * yq; sxy += x * yq;
+      for (const d of [-1, 1, -W, W]) { const j = i + d; if (j < 0 || j >= N || Math.abs(j % W - x) > 1) continue;
+        if (plant[j] && !cut[j] && !bl[j]) { bl[j] = nb; q[qt++] = j; } } }
+    // elongation from second moments (1 = round/square, large = long and thin)
+    const mx_ = sx / qt, my_ = sy / qt, cxx = sxx / qt - mx_ * mx_, cyy = syy / qt - my_ * my_, cxy = sxy / qt - mx_ * my_;
+    const tr = cxx + cyy, det = cxx * cyy - cxy * cxy, disc = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+    const elong = Math.sqrt((tr / 2 + disc) / Math.max(1e-6, tr / 2 - disc));
+    info.push({ id: nb, gpx, attach: -1, elong });
+  }
+  // attachment = first axis point (from the base) touching the piece
+  const reach = rc + 2;
+  path.forEach((p, k) => {
+    for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+      const x = p.x + dx, y = p.y + dy; if (x < 0 || y < 0 || x >= W || y >= H) continue;
+      const id = bl[y * W + x]; if (id && info[id].attach < 0) info[id].attach = k; }
+  });
+  const minG = 60 * sc * sc;                          // about a fifth of one grain
+  // pieces that do not touch the axis: attach at the axis point nearest to any of their pixels
+  const far = info.filter(o => o && o.gpx >= minG && o.attach < 0);
+  if (far.length) {
+    const fd = new Map(far.map(o => [o.id, { d: 1e18, k: -1 }]));
+    const step = Math.max(1, Math.round(2 * sc)), samp = path.filter((_, k) => k % 4 === 0).map((p, j) => ({ ...p, k: j * 4 }));
+    for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) { const id = bl[y * W + x]; const r = id && fd.get(id); if (!r) continue;
+      for (const p of samp) { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < r.d) { r.d = d; r.k = p.k; } } }
+    for (const o of far) { o.attach = fd.get(o.id).k; o.dist = Math.sqrt(fd.get(o.id).d); }
+  }
+  const keep = info.filter(o => o && o.gpx >= minG).sort((a, b) => (a.attach < 0 ? 1e9 : a.attach) - (b.attach < 0 ? 1e9 : b.attach));
+  const order = new Int32Array(nb + 1); keep.forEach((o, k) => { order[o.id] = k + 1; });
+  const branchOf = new Int32Array(N); for (let i = 0; i < N; i++) branchOf[i] = bl[i] ? order[bl[i]] : 0;
+  return { branchOf, n: keep.length, path, cut, attach: keep.map(o => o.attach >= 0 ? path[o.attach] : null), dist: keep.map(o => o.dist || 0), gpx: keep.map(o => o.gpx), elong: keep.map(o => o.elong), k: sc, attachIdx: keep.map(o => o.attach) };
+}
+
+// branch number for a point; looks around if the point sits on a cut or an edge
+function branchAt(S, x, y, W, H) {
+  const sc = S.k, R = Math.round(14 * sc);
+  x = Math.round(x); y = Math.round(y);
+  let best = 0, bd = 1e9;
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+    const b = S.branchOf[yy * W + xx]; if (!b) continue;
+    const d = dx * dx + dy * dy; if (d < bd) { bd = d; best = b; }
+  }
+  return best;
+}
+
+// Flags dots that are not grains: pale dots sitting on the main axis (a lit stem), and dots on
+// pieces lying far from the axis (scale paper, tape scraps). Returns an array of booleans (true = drop).
+function dotFilter(P, S, dots) {
+  const { W, H, R, Bd } = P, sc = P.k, r = Math.max(2, Math.round(3 * sc));
+  const val = dots.map(p => { let s = 0, n = 0;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const x = p.x + dx, y = p.y + dy;
+      if (x < 0 || y < 0 || x >= W || y >= H) continue; s += R[y * W + x] - Bd[y * W + x]; n++; }
+    return n ? s / n : 0; });
+  const sorted = val.slice().sort((a, b) => a - b), med = sorted[sorted.length >> 1] || 0;
+  const near = Math.max(3, 4 * sc), farD = 60 * sc, tinyG = 150 * sc * sc;
+  const samp = S ? S.path.filter((_, k) => k % 2 === 0) : [];
+  // the neck: axis below the lowest real branch (touching the axis, at least ~3 grains) carries no grains
+  let neckIdx = -1;
+  if (S) { const big = 900 * sc * sc;
+    // a piece attached right at the base is the stem itself (a yellowish stem reads as grain), skip it
+    const minA = Math.round(10 * sc);
+    S.attachIdx.forEach((a, j) => { if (a > minA && S.dist[j] === 0 && S.gpx[j] >= big && (neckIdx < 0 || a < neckIdx)) neckIdx = a; }); }
+  const neckD = Math.max(3, 6 * sc);
+  // thickness of the grain mask, to tell a stem (thin) from a grain (thick) on the axis
+  const th = chamfer(P.mask, W, H);
+  let topIdx = -1; if (S) S.attachIdx.forEach((a, j) => { if (a >= 0 && S.dist[j] === 0 && a > topIdx) topIdx = a; });
+  const onAxis = Math.max(3, 4 * sc), thinT = 99 * sc;
+  return dots.map((p, i) => {
+    if (!S) return false;
+    { let d = 1e9, kk = -1;
+      for (let k2 = 0; k2 < S.path.length; k2 += 2) { const q = S.path[k2], dd = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (dd < d) { d = dd; kk = k2; } }
+      let t = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = p.x + dx, y = p.y + dy; if (x >= 0 && y >= 0 && x < W && y < H) t = Math.max(t, th[y * W + x]); }
+      if (Math.sqrt(d) <= onAxis && t < thinT && kk < topIdx) return true; }
+    if (neckIdx > 0) { let d = 1e9, kk = -1;
+      for (let k2 = 0; k2 < S.path.length; k2 += 2) { const q = S.path[k2], dd = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (dd < d) { d = dd; kk = k2; } }
+      if (kk < neckIdx - Math.round(4 * sc) && Math.sqrt(d) <= neckD) return true; }
+    const b = branchAt(S, p.x, p.y, W, H);
+    if (b && S.dist[b - 1] > farD && (S.elong[b - 1] < 1.8 || S.elong[b - 1] > 15 || S.gpx[b - 1] < tinyG)) return true;
+    if (val[i] >= 0.35 * med) return false;
+    let d = 1e9; for (const q of samp) { const dd = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (dd < d) d = dd; }
+    return Math.sqrt(d) < near;
+  });
+}
+
+// Manual mode: each primary branch is a polyline drawn by the user; a dot goes to the nearest line.
+function nearestLine(lines, x, y, maxD) {
+  let best = 0, bd = maxD * maxD;
+  lines.forEach((ln, k) => {
+    for (let i = 1; i < ln.length; i++) {
+      const a = ln[i - 1], b = ln[i], dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / L2));
+      const d = (a.x + t * dx - x) ** 2 + (a.y + t * dy - y) ** 2;
+      if (d < bd) { bd = d; best = k + 1; }
+    }
+    if (ln.length === 1) { const d = (ln[0].x - x) ** 2 + (ln[0].y - y) ** 2; if (d < bd) { bd = d; best = k + 1; } }
+  });
+  return best;
+}
+
+// Loose (threshed) grain counter, for grains spread one layer deep on a plain tray or sheet.
+// grain mask (R-B above an Otsu split) -> distance map -> h-maxima markers -> watershed regions
+// -> one grain = median region area -> each region holds round(area / one grain) grains.
+function looseCount(data, W, H, stride) {
+  const N = W * H, st = stride || 4, sc = Math.max(W, H) / 1400;
+  const R = new Float32Array(N), B = new Float32Array(N), d = new Float32Array(N);
+  for (let i = 0, j = 0; i < N; i++, j += st) { R[i] = data[j]; B[i] = data[j + 2]; d[i] = R[i] - B[i]; }
+
+  // Otsu on R-B, then move the split a little toward the grain side to keep thin gaps open
+  const hist = new Float64Array(512);
+  for (let i = 0; i < N; i++) hist[Math.max(0, Math.min(511, Math.round(d[i]) + 256))]++;
+  let sum = 0; for (let v = 0; v < 512; v++) sum += v * hist[v];
+  let wB = 0, sB = 0, best = -1, tIdx = 256;
+  for (let v = 0; v < 512; v++) { wB += hist[v]; if (!wB) continue; const wF = N - wB; if (!wF) break;
+    sB += v * hist[v]; const mB = sB / wB, mF = (sum - sB) / wF, bv = wB * wF * (mB - mF) ** 2; if (bv > best) { best = bv; tIdx = v; } }
+  const t0 = tIdx - 256;
+  const above = []; for (let i = 0; i < N; i += 3) if (d[i] > t0) above.push(d[i]);
+  above.sort((a, b) => a - b);
+  const hi = above.length ? above[Math.floor(above.length * 0.6)] : t0;
+  const thr = t0 + 0.3 * (hi - t0);
+
+  let m = new Uint8Array(N);
+  for (let i = 0; i < N; i++) m[i] = d[i] > thr ? 1 : 0;
+  m = open3(m, W, H);
+  // fill only small holes (glints inside a grain), never the gaps between grains
+  fillSmallHoles(m, W, H, Math.round(60 * sc * sc));
+  // drop specks and anything cut by the photo edge
+  const comp = labelComps(m, W, H, 8);
+  const minA = Math.round(200 * sc * sc);
+  for (let i = 0; i < N; i++) { const c = comp.lab[i]; if (c && (comp.area[c] < minA || comp.edge[c])) m[i] = 0; }
+
+  // distance map and grain half-width
+  const dt = edt(m, W, H), rv = [];
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x, v = dt[i]; if (v <= 2) continue;
+    if (v >= dt[i - 1] && v >= dt[i + 1] && v >= dt[i - W] && v >= dt[i + W] && v >= dt[i - W - 1] && v >= dt[i - W + 1] && v >= dt[i + W - 1] && v >= dt[i + W + 1]) rv.push(v); }
+  rv.sort((a, b) => a - b);
+  if (!rv.length) return { count: 0, dots: [], mask: m, regions: [] };
+  const hw = rv[Math.floor(rv.length * 0.75)];
+
+  // light smoothing of the distance map
+  const s = gauss(dt, W, H, Math.max(0.6, 0.1 * hw));
+  // h-maxima markers: residue of s after reconstruction from s - h
+  const h = 0.1 * hw, f = new Float32Array(N);
+  for (let i = 0; i < N; i++) f[i] = m[i] ? s[i] - h : -1e9;
+  const rec = reconstruct(f, s, m, W, H);
+  const mk = new Uint8Array(N); for (let i = 0; i < N; i++) mk[i] = m[i] && s[i] - rec[i] >= h * 0.999 ? 1 : 0;
+  const ml = labelComps(mk, W, H, 8);
+  // watershed from the markers on -s inside the mask
+  const ws = watershed(s, ml.lab, m, W, H);
+  const nR = ml.n, area = new Float64Array(nR + 1), sx = new Float64Array(nR + 1), sy = new Float64Array(nR + 1);
+  for (let i = 0; i < N; i++) { const r = ws[i]; if (r) { area[r]++; sx[r] += i % W; sy[r] += (i / W) | 0; } }
+  const areas = []; for (let r = 1; r <= nR; r++) if (area[r]) areas.push(area[r]);
+  areas.sort((a, b) => a - b);
+  const A1 = areas[Math.floor(areas.length / 2)] || 1;
+
+  // dots: one per grain; a region holding n grains gets n dots spread by k-means over its pixels
+  const pix = new Map(); const regions = [];
+  for (let r = 1; r <= nR; r++) if (area[r]) regions.push({ id: r, area: area[r], n: Math.max(1, Math.round(area[r] / A1)) });
+  const multi = new Set(regions.filter(o => o.n > 1).map(o => o.id));
+  if (multi.size) for (let i = 0; i < N; i++) { const r = ws[i]; if (multi.has(r)) { if (!pix.has(r)) pix.set(r, []); pix.get(r).push(i); } }
+  const dots = [];
+  for (const o of regions) {
+    if (o.n === 1) { dots.push({ x: sx[o.id] / o.area, y: sy[o.id] / o.area }); continue; }
+    const P = pix.get(o.id), k = o.n;
+    // start centres spread along the region's long axis
+    let mx = 0, my = 0; for (const i of P) { mx += i % W; my += (i / W) | 0; } mx /= P.length; my /= P.length;
+    let cxx = 0, cyy = 0, cxy = 0; for (const i of P) { const dx = i % W - mx, dy = ((i / W) | 0) - my; cxx += dx * dx; cyy += dy * dy; cxy += dx * dy; }
+    const ang = 0.5 * Math.atan2(2 * cxy, cxx - cyy), ux = Math.cos(ang), uy = Math.sin(ang);
+    let lo = 1e9, hiP = -1e9; for (const i of P) { const p = (i % W - mx) * ux + (((i / W) | 0) - my) * uy; if (p < lo) lo = p; if (p > hiP) hiP = p; }
+    let C = []; for (let j = 0; j < k; j++) { const p = lo + (hiP - lo) * (j + 0.5) / k; C.push({ x: mx + ux * p, y: my + uy * p }); }
+    for (let it = 0; it < 8; it++) {
+      const ax = new Float64Array(k), ay = new Float64Array(k), an = new Float64Array(k);
+      for (const i of P) { const x = i % W, y = (i / W) | 0; let bj = 0, bd = 1e18;
+        for (let j = 0; j < k; j++) { const dd = (C[j].x - x) ** 2 + (C[j].y - y) ** 2; if (dd < bd) { bd = dd; bj = j; } }
+        ax[bj] += x; ay[bj] += y; an[bj]++; }
+      C = C.map((c, j) => an[j] ? { x: ax[j] / an[j], y: ay[j] / an[j] } : c);
+    }
+    dots.push(...C);
+  }
+  return { count: dots.length, dots: dots.map(p => ({ x: Math.round(p.x), y: Math.round(p.y) })), mask: m, A1, hw, thr, markers: nR };
+}
+
+// exact Euclidean distance to the nearest background pixel (Felzenszwalb & Huttenlocher)
+function edt(m, W, H) {
+  const INF = 1e20, N = W * H, f = new Float64Array(Math.max(W, H)), out = new Float32Array(N), tmp = new Float64Array(N);
+  const dtr = (n) => { const d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1); let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+    for (let q = 1; q < n; q++) { let s; for (;;) { s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); if (s <= z[k]) { k--; if (k < 0) { k = 0; break; } } else break; }
+      k++; v[k] = q; z[k] = s; z[k + 1] = INF; }
+    k = 0; for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) ** 2 + f[v[k]]; } return d; };
+  for (let x = 0; x < W; x++) { for (let y = 0; y < H; y++) f[y] = m[y * W + x] ? INF : 0; const d = dtr(H); for (let y = 0; y < H; y++) tmp[y * W + x] = d[y]; }
+  for (let y = 0; y < H; y++) { for (let x = 0; x < W; x++) f[x] = tmp[y * W + x]; const d = dtr(W); for (let x = 0; x < W; x++) out[y * W + x] = Math.sqrt(d[x]); }
+  return out;
+}
+function open3(m, W, H) {
+  const N = W * H, e = new Uint8Array(N), o = new Uint8Array(N);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x;
+    e[i] = m[i] && m[i - 1] && m[i + 1] && m[i - W] && m[i + W] && m[i - W - 1] && m[i - W + 1] && m[i + W - 1] && m[i + W + 1] ? 1 : 0; }
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x;
+    o[i] = e[i] || e[i - 1] || e[i + 1] || e[i - W] || e[i + W] || e[i - W - 1] || e[i - W + 1] || e[i + W - 1] || e[i + W + 1] ? 1 : 0; }
+  return o;
+}
+function labelComps(m, W, H, conn) {
+  const N = W * H, lab = new Int32Array(N), q = new Int32Array(N), area = [0], edge = [false];
+  let n = 0;
+  const nb = conn === 8 ? [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1] : [-W, -1, 1, W];
+  for (let s = 0; s < N; s++) {
+    if (!m[s] || lab[s]) continue;
+    n++; let qh = 0, qt = 0, ed = false; q[qt++] = s; lab[s] = n;
+    while (qh < qt) { const i = q[qh++], x = i % W, y = (i / W) | 0;
+      if (x <= 1 || y <= 1 || x >= W - 2 || y >= H - 2) ed = true;
+      for (const dd of nb) { const j = i + dd; if (j < 0 || j >= N || Math.abs(j % W - x) > 1) continue; if (m[j] && !lab[j]) { lab[j] = n; q[qt++] = j; } } }
+    area.push(qt); edge.push(ed);
+  }
+  return { lab, n, area, edge };
+}
+function fillSmallHoles(m, W, H, maxA) {
+  const inv = new Uint8Array(W * H); for (let i = 0; i < inv.length; i++) inv[i] = m[i] ? 0 : 1;
+  const c = labelComps(inv, W, H, 4);
+  for (let i = 0; i < inv.length; i++) { const k = c.lab[i]; if (k && !c.edge[k] && c.area[k] <= maxA) m[i] = 1; }
+}
+function gauss(src, W, H, sigma) {
+  const kr = Math.ceil(sigma * 3), k = []; let ks = 0;
+  for (let i = -kr; i <= kr; i++) { const v = Math.exp(-i * i / (2 * sigma * sigma)); k.push(v); ks += v; }
+  for (let i = 0; i < k.length; i++) k[i] /= ks;
+  const t = new Float32Array(W * H), o = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0; for (let j = -kr; j <= kr; j++) s += src[y * W + Math.min(W - 1, Math.max(0, x + j))] * k[j + kr]; t[y * W + x] = s; }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0; for (let j = -kr; j <= kr; j++) s += t[Math.min(H - 1, Math.max(0, y + j)) * W + x] * k[j + kr]; o[y * W + x] = s; }
+  return o;
+}
+// morphological reconstruction by dilation of marker f under mask g (inside m), 8-connected
+function reconstruct(f, g, m, W, H) {
+  const N = W * H, r = Float32Array.from(f);
+  for (let i = 0; i < N; i++) if (r[i] > g[i]) r[i] = g[i];
+  const fw = [-W - 1, -W, -W + 1, -1], bw = [W + 1, W, W - 1, 1];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!m[i]) continue; let v = r[i];
+    for (const dd of fw) { const j = i + dd; if (j >= 0 && Math.abs(j % W - x) <= 1 && m[j] && r[j] > v) v = r[j]; }
+    r[i] = Math.min(v, g[i]); }
+  const q = [];
+  for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; if (!m[i]) continue; let v = r[i];
+    for (const dd of bw) { const j = i + dd; if (j < N && Math.abs(j % W - x) <= 1 && m[j] && r[j] > v) v = r[j]; }
+    r[i] = Math.min(v, g[i]);
+    for (const dd of bw) { const j = i + dd; if (j < N && Math.abs(j % W - x) <= 1 && m[j] && r[j] < r[i] && r[j] < g[j]) { q.push(i); break; } } }
+  const all = [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1];
+  while (q.length) { const i = q.pop(), x = i % W;
+    for (const dd of all) { const j = i + dd; if (j < 0 || j >= N || Math.abs(j % W - x) > 1 || !m[j]) continue;
+      if (r[j] < r[i] && r[j] !== g[j]) { r[j] = Math.min(r[i], g[j]); q.push(j); } } }
+  return r;
+}
+// marker-controlled watershed: flood from markers, highest s first
+function watershed(s, markers, m, W, H) {
+  const N = W * H, lab = Int32Array.from(markers), heap = [], inq = new Uint8Array(N);
+  const push = (i) => { heap.push(i); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (s[heap[p]] >= s[heap[c]]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0;
+      for (;;) { const l = 2 * c + 1, r = l + 1; let b = c; if (l < heap.length && s[heap[l]] > s[heap[b]]) b = l; if (r < heap.length && s[heap[r]] > s[heap[b]]) b = r; if (b === c) break; [heap[b], heap[c]] = [heap[c], heap[b]]; c = b; } }
+    return top; };
+  const nb = [-W, -1, 1, W];
+  for (let i = 0; i < N; i++) if (lab[i]) for (const dd of nb) { const j = i + dd; if (j >= 0 && j < N && Math.abs(j % W - i % W) <= 1 && m[j] && !lab[j] && !inq[j]) { inq[j] = 1; push(j); } }
+  while (heap.length) { const i = pop(), x = i % W; let L = 0;
+    for (const dd of nb) { const j = i + dd; if (j >= 0 && j < N && Math.abs(j % W - x) <= 1 && lab[j]) { L = lab[j]; break; } }
+    lab[i] = L;
+    for (const dd of nb) { const j = i + dd; if (j >= 0 && j < N && Math.abs(j % W - x) <= 1 && m[j] && !lab[j] && !inq[j]) { inq[j] = 1; push(j); } } }
+  return lab;
+}
+
+function makeCounter(pre, fixedMode) {
+  const WORK = 1800;           // working long side; counting rule was tuned at this size
+  const BASE_MD = 7;           // grain spacing at WORK size
+  const GSTORE = fixedMode === 'loose' ? 'rice-seed-count-log' : 'rice-grain-count-log';
+  const root = document.getElementById(fixedMode === 'loose' ? 'tab-seed' : 'tab-grain');
+  const PAL = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#00b8d4', '#f032e6', '#9bd30f',
+               '#008080', '#9a6324', '#800000', '#000075', '#ff69b4', '#ffc400', '#00a86b', '#6d4c41', '#1e90ff', '#7b1fa2'];
+  const $ = id => document.getElementById(id.charAt(0) === 'g' ? pre + id.slice(1) : id);
+  const view = $('gview');
+  const ctx = view.getContext('2d', { willReadFrequently: true });
+
+  let photo = null, prep = null, split = null;
+  let auto = [];               // [{x,y,off}]
+  let added = [];              // [{x,y}]
+  let history = [];
+  let dropped = 0;             // auto dots removed as non-grain
+  let zoom = 1, busy = false;
+  let W = 0, H = 0, ox = 0, oy = 0;
+  let bmode = 'auto', tapMode = 'line', gmode = fixedMode, lastImg = null, lastName = '', reloadImage = null;
+  let lines = [], drawing = [];  // manual branch lines (work coords)
+  let scaleMode = false, scalePts = [], pxPerCm = null, sMap = null, shapes = [], shapeTimer = 0;
+  const hasShape = !!$('gshapecard');
+  let kmode = fixedMode === 'loose' ? 'add' : 'fix';
+  const CLS_NAME = { filled: '정립', sterile: '불임립', unsure: '판정 불가' };
+  root.querySelectorAll('[data-gk]').forEach(b => b.addEventListener('click', () => {
+    kmode = b.dataset.gk; root.querySelectorAll('[data-gk]').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+    if (photo) setTimeout(draw, 0);
+    $('gtaphint').textContent = kmode === 'add' ? '점 추가: 빠진 낟알을 탭하면 점이 더해져요(노란 테두리). 잘못 더한 점을 다시 탭하면 지워져요. 자동으로 찍힌 점은 건드리지 않아요.'
+      : kmode === 'remove' ? '점 빼기: 잘못 찍힌 자동 점을 탭하면 빠져요(회색 테두리로 남아요). 잘못 뺀 점을 다시 탭하면 돌아와요. 직접 더한 점은 건드리지 않아요.'
+      : kmode === 'fix' ? '빠진 낟알은 그 자리를 탭하면 더해지고(노란 테두리 점), 잘못 찍힌 점을 탭하면 빠져요.'
+      : '점을 탭하면 "' + CLS_NAME[kmode] + '"(으)로 표시돼요. 같은 표시를 다시 탭하면 표시가 지워져요. 표시하지 않은 점은 "미지정"으로 저장돼요.';
+  }));
+  const work = document.createElement('canvas');
+  const wctx = work.getContext('2d', { willReadFrequently: true });
+
+  const scale = () => (prep && prep.k) || Math.max(W, H) / WORK;
+  const md = () => (BASE_MD - (+$('gsens').value)) * scale();
+  const dotR = () => Math.max(3, 5 * scale());
+
+  function liveDots() { return auto.filter(p => !p.off).concat(added); }
+  function counts() {
+    const off = auto.filter(p => p.off).length;
+    return { auto: auto.length, add: added.length, off, total: auto.length - off + added.length };
+  }
+
+  // order lines bottom-first by the y of their first point (where they meet the axis)
+  function sortedLines() { return lines.slice().sort((a, b) => b[0].y - a[0].y); }
+
+  // branch number (1..n, bottom first) for every live dot; 0 = not assigned
+  function assign() {
+    const dots = liveDots();
+    if (gmode === 'loose') return { dots, nos: dots.map(() => 0), n: 0 };
+    if (bmode === 'manual') {
+      const L = sortedLines(), maxD = 80 * scale();
+      return { dots, nos: dots.map(p => nearestLine(L, p.x, p.y, maxD)), n: L.length };
+    }
+    if (!split) return { dots, nos: dots.map(() => 0), n: 0 };
+    const raw = dots.map(p => branchAt(split, p.x, p.y, W, H));
+    // renumber pieces that actually hold grains, keeping bottom-to-top order
+    const used = [...new Set(raw.filter(b => b > 0))].sort((a, b) => a - b), map = new Map(used.map((b, k) => [b, k + 1]));
+    return { dots, nos: raw.map(b => map.get(b) || 0), n: used.length };
+  }
+
+  function branchTable(A) {
+    const per = new Array(A.n + 1).fill(0);
+    A.nos.forEach(b => per[b]++);
+    return per;
+  }
+
+  function draw(keepShapes) {
+    if (!photo) return;
+    if (!keepShapes) scheduleShapes();
+    if ($('gmask').checked && prep) {
+      const out = ctx.createImageData(W, H), o = out.data, d = photo.data, m = prep.mask;
+      for (let i = 0, j = 0; i < m.length; i++, j += 4) {
+        const k = m[i] ? 1 : 0.3;
+        o[j] = d[j] * k; o[j + 1] = d[j + 1] * k; o[j + 2] = d[j + 2] * k; o[j + 3] = 255;
+      }
+      ctx.putImageData(out, -ox, -oy);
+    } else ctx.putImageData(photo, -ox, -oy);
+
+    const A = assign(), r = dotR(), nAuto = auto.filter(p => !p.off).length;
+    // manual lines
+    if (bmode === 'manual') {
+      const L = sortedLines();
+      ctx.lineWidth = Math.max(2, r * 0.6);
+      L.forEach((ln, k) => {
+        ctx.strokeStyle = PAL[k % PAL.length];
+        ctx.beginPath(); ln.forEach((p, i) => i ? ctx.lineTo(p.x - ox, p.y - oy) : ctx.moveTo(p.x - ox, p.y - oy)); ctx.stroke();
+      });
+      if (drawing.length) {
+        ctx.strokeStyle = '#ffffff'; ctx.setLineDash([r, r]);
+        ctx.beginPath(); drawing.forEach((p, i) => i ? ctx.lineTo(p.x - ox, p.y - oy) : ctx.moveTo(p.x - ox, p.y - oy)); ctx.stroke();
+        ctx.setLineDash([]);
+        for (const p of drawing) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p.x - ox, p.y - oy, r * 0.8, 0, Math.PI * 2); ctx.fill(); }
+      }
+    }
+    // dots, coloured by branch
+    ctx.lineWidth = Math.max(1.5, r * 0.35);
+    A.dots.forEach((p, i) => {
+      const b = A.nos[i];
+      ctx.fillStyle = b ? PAL[(b - 1) % PAL.length] : (gmode === 'loose' ? '#e8322b' : '#ffffff');
+      ctx.strokeStyle = i >= nAuto ? '#ffd400' : (b || gmode === 'loose' ? '#ffffff' : '#000000');
+      ctx.beginPath(); ctx.arc(p.x - ox, p.y - oy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (p.cls) {
+        const X = p.x - ox, Y = p.y - oy;
+        ctx.save(); ctx.lineWidth = Math.max(1.5, r * 0.45);
+        if (p.cls === 'filled') { ctx.strokeStyle = '#000'; ctx.beginPath(); ctx.arc(X, Y, r * 1.7, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, r * 0.25); ctx.beginPath(); ctx.arc(X, Y, r * 1.7, 0, Math.PI * 2); ctx.stroke(); }
+        else if (p.cls === 'sterile') { const d = r * 1.6; ctx.strokeStyle = '#000'; ctx.lineWidth = Math.max(2, r * 0.7);
+          ctx.beginPath(); ctx.moveTo(X - d, Y - d); ctx.lineTo(X + d, Y + d); ctx.moveTo(X + d, Y - d); ctx.lineTo(X - d, Y + d); ctx.stroke();
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, r * 0.35); ctx.stroke(); }
+        else { ctx.font = 'bold ' + Math.round(r * 2.6) + 'px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.lineWidth = Math.max(2, r * 0.6); ctx.strokeStyle = '#000'; ctx.strokeText('?', X, Y - r * 2.2); ctx.fillStyle = '#fff'; ctx.fillText('?', X, Y - r * 2.2); }
+        ctx.restore();
+      }
+    });
+    if (kmode === 'remove') {
+      ctx.save(); ctx.lineWidth = Math.max(1.5, r * 0.45);
+      for (const q of auto) if (q.off) { const X = q.x - ox, Y = q.y - oy;
+        ctx.strokeStyle = '#000'; ctx.beginPath(); ctx.arc(X, Y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#bdbdbd'; ctx.lineWidth = Math.max(1, r * 0.25); ctx.beginPath(); ctx.arc(X, Y, r, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = Math.max(1.5, r * 0.45); }
+      ctx.restore();
+    }
+    // branch numbers at the centre of each branch's dots
+    const per = branchTable(A);
+    if (A.n) {
+      ctx.font = 'bold ' + Math.round(r * 3.2) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (let b = 1; b <= A.n; b++) {
+        let sx = 0, sy = 0, n = 0;
+        A.dots.forEach((p, i) => { if (A.nos[i] === b) { sx += p.x; sy += p.y; n++; } });
+        if (!n) continue;
+        const x = sx / n - ox, y = sy / n - oy;
+        ctx.lineWidth = r * 0.9; ctx.strokeStyle = '#000000'; ctx.strokeText(String(b), x, y);
+        ctx.fillStyle = '#ffffff'; ctx.fillText(String(b), x, y);
+      }
+    }
+
+    // grain length lines and the 1 cm line
+    if (pxPerCm && shapes.length) {
+      ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = Math.max(1.5, r * 0.35);
+      for (const o of shapes) { ctx.beginPath(); ctx.moveTo(o.x1 - ox, o.y1 - oy); ctx.lineTo(o.x2 - ox, o.y2 - oy); ctx.stroke(); }
+    }
+    if (scalePts.length) {
+      ctx.strokeStyle = '#ffd400'; ctx.fillStyle = '#ffd400'; ctx.lineWidth = Math.max(2, r * 0.5);
+      ctx.beginPath(); scalePts.forEach((p, i) => i ? ctx.lineTo(p.x - ox, p.y - oy) : ctx.moveTo(p.x - ox, p.y - oy)); ctx.stroke();
+      for (const p of scalePts) { ctx.beginPath(); ctx.arc(p.x - ox, p.y - oy, r * 0.9, 0, Math.PI * 2); ctx.fill(); }
+    }
+    const c = counts();
+    $('gcount').textContent = c.total.toLocaleString();
+    const kc = { filled: 0, sterile: 0, unsure: 0 }; liveDots().forEach(p => { if (p.cls) kc[p.cls]++; });
+    $('gdetail').textContent = '자동 ' + c.auto + ' · 더함 ' + c.add + ' · 뺌 ' + c.off + (dropped ? ' · 낟알 아님으로 자동 제외 ' + dropped : '') +
+      (kc.filled + kc.sterile + kc.unsure ? ' · 정립 ' + kc.filled + ' · 불임립 ' + kc.sterile + ' · 판정 불가 ' + kc.unsure : '');
+    $('gundo').disabled = !history.length;
+    $('gsaveimg').disabled = false;
+    drawBranches(A, per);
+  }
+
+  function drawBranches(A, per) {
+    const box = $('gbranches');
+    if (!photo) { box.innerHTML = ''; return; }
+    if (!A.n) {
+      box.innerHTML = '<p class="empty">' + (bmode === 'manual' ? '아직 그은 지경이 없어요.' : '지경을 나누지 못했어요. "직접 그리기"를 써 보세요.') + '</p>';
+      return;
+    }
+    let html = '<table><thead><tr><th>지경</th><th>립수</th><th></th></tr></thead><tbody>';
+    const mx = Math.max(...per.slice(1), 1);
+    for (let b = 1; b <= A.n; b++) {
+      html += '<tr><td><span class="dot" style="background:' + PAL[(b - 1) % PAL.length] + '"></span> ' + b + '번</td><td class="num">' + per[b] +
+        '</td><td style="width:50%"><div style="height:8px;border-radius:4px;background:' + PAL[(b - 1) % PAL.length] + ';width:' + (per[b] / mx * 100).toFixed(0) + '%"></div></td></tr>';
+    }
+    if (per[0]) html += '<tr><td>지경 미배정</td><td class="num">' + per[0] + '</td><td class="hint">흰 점</td></tr>';
+    html += '</tbody></table>';
+    box.innerHTML = html;
+    $('gbranchnote').textContent = '1차 지경 ' + A.n + '개 · 아래(이삭목 쪽) 지경부터 1번이에요.';
+  }
+
+
+
+  // ---- grain length / width -------------------------------------------------------------
+  // Each live dot gets the patch of grain pixels around it (watershed on the smoothed distance
+  // map). A patch counts as one clean grain when its area is near the typical patch and it fills
+  // its own ellipse well (not two grains, not a grain plus a branch). Length and width are the
+  // extents along and across the patch's long axis.
+  function measureShapes() {
+    shapes = [];
+    if (!prep || !pxPerCm) return;
+    const dots = liveDots(); if (!dots.length) return;
+    const N = W * H, m = prep.mask, mk = new Int32Array(N);
+    if (!sMap) sMap = gauss(edt(m, W, H), W, H, Math.max(0.8, 1.5 * scale()));
+    dots.forEach((p, i) => { const x = Math.round(p.x), y = Math.round(p.y); if (x >= 0 && y >= 0 && x < W && y < H && m[y * W + x]) mk[y * W + x] = i + 1; });
+    const ws = watershed(sMap, mk, m, W, H), n = dots.length + 1;
+    const A = new Float64Array(n), sx = new Float64Array(n), sy = new Float64Array(n), sxx = new Float64Array(n), syy = new Float64Array(n), sxy = new Float64Array(n), edge = new Uint8Array(n);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const r = ws[y * W + x]; if (!r) continue;
+      A[r]++; sx[r] += x; sy[r] += y; sxx[r] += x * x; syy[r] += y * y; sxy[r] += x * y; if (x < 2 || y < 2 || x > W - 3 || y > H - 3) edge[r] = 1; }
+    const ux = new Float64Array(n), uy = new Float64Array(n), mx = new Float64Array(n), my = new Float64Array(n);
+    const lo1 = new Float64Array(n).fill(1e9), hi1 = new Float64Array(n).fill(-1e9), lo2 = new Float64Array(n).fill(1e9), hi2 = new Float64Array(n).fill(-1e9);
+    for (let r = 1; r < n; r++) { if (!A[r]) continue; mx[r] = sx[r] / A[r]; my[r] = sy[r] / A[r];
+      const cxx = sxx[r] / A[r] - mx[r] ** 2, cyy = syy[r] / A[r] - my[r] ** 2, cxy = sxy[r] / A[r] - mx[r] * my[r];
+      const a = 0.5 * Math.atan2(2 * cxy, cxx - cyy); ux[r] = Math.cos(a); uy[r] = Math.sin(a); }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const r = ws[y * W + x]; if (!r) continue;
+      const dx = x - mx[r], dy = y - my[r], p1 = dx * ux[r] + dy * uy[r], p2 = -dx * uy[r] + dy * ux[r];
+      if (p1 < lo1[r]) lo1[r] = p1; if (p1 > hi1[r]) hi1[r] = p1; if (p2 < lo2[r]) lo2[r] = p2; if (p2 > hi2[r]) hi2[r] = p2; }
+    const areas = []; for (let r = 1; r < n; r++) if (A[r]) areas.push(A[r]);
+    areas.sort((a, b) => a - b); const med = areas[areas.length >> 1] || 1;
+    // on a panicle, use only grains whose whole patch of grain pixels holds this one dot:
+    // grains touching a neighbour get cut by the split and read short
+    let solo = null;
+    if (gmode !== 'loose') {
+      const comp = labelComps(m, W, H, 8), dotsIn = new Int32Array(comp.n + 1);
+      dots.forEach(p => { const x = Math.round(p.x), y = Math.round(p.y); if (x >= 0 && y >= 0 && x < W && y < H) { const c = comp.lab[y * W + x]; if (c) dotsIn[c]++; } });
+      solo = new Uint8Array(n);
+      dots.forEach((p, i) => { const x = Math.round(p.x), y = Math.round(p.y); if (x >= 0 && y >= 0 && x < W && y < H) { const c = comp.lab[y * W + x]; if (c && dotsIn[c] === 1) solo[i + 1] = 1; } });
+    }
+    for (let r = 1; r < n; r++) {
+      if (!A[r] || edge[r] || (solo && !solo[r])) continue;
+      const L = hi1[r] - lo1[r] + 1, Wd = hi2[r] - lo2[r] + 1;
+      if ((!solo && (A[r] < 0.6 * med || A[r] > 1.6 * med)) || Wd < 3) continue;
+      const fill = A[r] / (Math.PI / 4 * L * Wd);          // 1 for a perfect ellipse
+      if (fill < 0.75 || fill > 1.3 || L / Wd > 7) continue;
+      const c1 = (lo1[r] + hi1[r]) / 2;
+      shapes.push({ len: L, wid: Wd, x1: mx[r] + ux[r] * (c1 + L / 2), y1: my[r] + uy[r] * (c1 + L / 2), x2: mx[r] + ux[r] * (c1 - L / 2), y2: my[r] + uy[r] * (c1 - L / 2) });
+    }
+  }
+  function shapeStats() {
+    if (!pxPerCm || !shapes.length) return null;
+    const mm = 10 / pxPerCm, ms = a => { const n = a.length, m0 = a.reduce((x, y) => x + y, 0) / n;
+      return [m0, n > 1 ? Math.sqrt(a.reduce((x, y) => x + (y - m0) ** 2, 0) / (n - 1)) : 0]; };
+    const [len, lenSd] = ms(shapes.map(o => o.len * mm)), [wid, widSd] = ms(shapes.map(o => o.wid * mm)), [ratio, ratioSd] = ms(shapes.map(o => o.len / o.wid));
+    return { n: shapes.length, len, lenSd, wid, widSd, ratio, ratioSd, pxPerCm };
+  }
+  function showShapes() {
+    if (!hasShape) return;
+    const st = shapeStats();
+    $('gscaleinfo').textContent = scaleMode ? (scalePts.length ? '이제 1cm 떨어진 두 번째 지점을 탭하세요.' : '자에서 눈금 하나(0 cm 등)를 탭하세요.')
+      : (pxPerCm ? '1 cm = ' + pxPerCm.toFixed(1) + ' 픽셀 (노란 선). 낟알 위의 하늘색 선이 잰 길이예요.' : '아직 1cm를 지정하지 않았어요.');
+    $('gscalebtn').textContent = scaleMode ? '지정 중… (취소하려면 누르기)' : '1cm 지정하기';
+    const f = (a, b) => a.toFixed(2) + ' ± ' + b.toFixed(2);
+    $('gshn').textContent = st ? st.n + '개' : '–';
+    $('gshl').textContent = st ? f(st.len, st.lenSd) : '–';
+    $('gshw').textContent = st ? f(st.wid, st.widSd) : '–';
+    $('gshr').textContent = st ? f(st.ratio, st.ratioSd) : '–';
+  }
+  function scheduleShapes() {
+    if (!hasShape) return;
+    clearTimeout(shapeTimer);
+    if (!pxPerCm) { shapes = []; showShapes(); return; }
+    shapeTimer = setTimeout(() => { measureShapes(); draw(true); showShapes(); }, 250);
+  }
+  if (hasShape) $('gscalebtn').addEventListener('click', () => {
+    if (!photo) { $('gstatus').textContent = '먼저 사진을 고르세요.'; return; }
+    scaleMode = !scaleMode; scalePts = []; showShapes(); draw(true);
+  });
+  if (hasShape) $('gscaleclear').addEventListener('click', () => { scaleMode = false; scalePts = []; pxPerCm = null; shapes = []; showShapes(); draw(true); });
+
+  function recount() {
+    if (!prep) return;
+    const pk = grainPeaks(prep, md());
+    const drop = dotFilter(prep, split, pk);
+    dropped = drop.filter(Boolean).length;
+    auto = pk.filter((_, i) => !drop[i]).map(p => ({ x: p.x, y: p.y, off: false }));
+    added = []; history = [];
+    const v = +$('gsens').value;
+    $('gsensval').textContent = v === 0 ? '기본' : (v > 0 ? '+' + v : String(v));
+    draw();
+  }
+
+  function analyse() {
+    busy = true;
+    $('gstatus').textContent = '낟알과 지경을 찾는 중이에요… (몇 초 걸려요)';
+    setTimeout(() => {
+      try {
+        if (gmode === 'loose') {
+          const res = looseCount(photo.data, W, H, 4);
+          prep = { mask: res.mask, k: Math.max(0.5, (res.hw || 10) / 10), area: res.count };
+          split = null; lines = []; drawing = []; dropped = 0;
+          auto = res.dots.map(p => ({ x: p.x, y: p.y, off: false })); added = []; history = [];
+        } else {
+        prep = grainPrep(photo.data, W, H, 4);
+        split = branchSplit(prep, null);
+        lines = []; drawing = [];
+        }
+        // show only the panicle: bounding box of grain pixels plus a margin
+        let x0 = W, y0 = H, x1 = -1, y1 = -1;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (prep.mask[y * W + x]) {
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+        if (x1 >= 0) {
+          const pad = Math.round(0.06 * Math.max(x1 - x0, y1 - y0));
+          ox = Math.max(0, x0 - pad); oy = Math.max(0, y0 - pad);
+          view.width = Math.min(W, x1 + pad + 1) - ox; view.height = Math.min(H, y1 + pad + 1) - oy;
+        } else { ox = oy = 0; view.width = W; view.height = H; }
+        if (gmode === 'loose') draw(); else recount();
+        $('gstatus').textContent = prep.area
+          ? '다 셌어요. 확대해서 빠지거나 잘못 찍힌 점을 탭으로 고치세요.'
+          : (gmode === 'loose' ? '종자로 보이는 부분을 찾지 못했어요. 종자가 바탕과 색이 구분되는지 확인해 주세요.' : '낟알로 보이는 부분을 찾지 못했어요. 파란 바탕이나 검은 바탕 위에서 찍은 사진인지 확인해 주세요.');
+      } catch (e) {
+        $('gstatus').textContent = '계산 중 문제가 생겼어요. 사진을 다시 골라 주세요.';
+      }
+      busy = false;
+    }, 30);
+  }
+
+  const onPhoto = ev => {
+    const f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f), im = new Image();
+    im.onload = () => { lastImg = im; lastName = f.name; URL.revokeObjectURL(url); loadImage(); };
+    function loadImage() {
+      const im = lastImg;
+      const s = Math.min(1, (gmode === 'loose' ? 1400 : WORK) / Math.max(im.naturalWidth, im.naturalHeight));
+      W = work.width = Math.round(im.naturalWidth * s); H = work.height = Math.round(im.naturalHeight * s);
+      wctx.drawImage(im, 0, 0, W, H);
+      photo = wctx.getImageData(0, 0, W, H);
+      prep = null; split = null; auto = []; added = []; history = []; ox = oy = 0;
+      scaleMode = false; scalePts = []; pxPerCm = null; sMap = null; shapes = []; showShapes();
+      view.width = W; view.height = H; ctx.putImageData(photo, 0, 0);
+      if (!$('glabel').value) $('glabel').value = lastName.replace(/\.[^.]+$/, '').slice(0, 40);
+      analyse();
+    }
+    reloadImage = loadImage;
+    im.onerror = () => { $('gstatus').textContent = '이 사진 형식을 열 수 없어요. JPG나 PNG로 다시 골라 주세요.'; };
+    im.src = url;
+    ev.target.value = '';
+  };
+  $('gphoto').addEventListener('change', onPhoto);
+  $('ggallery').addEventListener('change', onPhoto);
+
+  view.addEventListener('click', ev => {
+    if (!photo || busy) return;
+    const rect = view.getBoundingClientRect();
+    const x = (ev.clientX - rect.left) * view.width / rect.width + ox;
+    const y = (ev.clientY - rect.top) * view.height / rect.height + oy;
+    if (scaleMode) {
+      if (scalePts.length >= 2) scalePts = [];
+      scalePts.push({ x, y });
+      if (scalePts.length === 2) {
+        const d = Math.hypot(scalePts[1].x - scalePts[0].x, scalePts[1].y - scalePts[0].y);
+        if (d < 5) { scalePts = [scalePts[0]]; return; }
+        pxPerCm = d; scaleMode = false; scheduleShapes();
+      }
+      showShapes(); draw(true); return;
+    }
+    if (bmode === 'manual' && tapMode === 'line') {
+      drawing.push({ x, y }); history.push({ t: 'pt' }); draw(); return;
+    }
+    const hit = Math.max(dotR() * 1.6, 14 * view.width / rect.width);
+    if (kmode === 'add') {
+      let tp = null, td = hit * hit;
+      for (const q of added) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < td) { td = d; tp = q; } }
+      if (tp) { added.splice(added.indexOf(tp), 1); history.push({ t: 'unadd', p: tp }); }
+      else { const q = { x, y }; added.push(q); history.push({ t: 'add', p: q }); }
+      draw(); return;
+    }
+    if (kmode === 'remove') {
+      let tp = null, td = hit * hit;
+      for (const q of auto) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < td) { td = d; tp = q; } }
+      if (tp) { tp.off = !tp.off; history.push({ t: tp.off ? 'off' : 'on', p: tp }); draw(); }
+      return;
+    }
+    if (kmode !== 'fix') {
+      let tp = null, td = hit * hit;
+      for (const q of liveDots()) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < td) { td = d; tp = q; } }
+      if (tp) { const prev = tp.cls; tp.cls = prev === kmode ? undefined : kmode; history.push({ t: 'cls', p: tp, prev }); draw(); }
+      return;
+    }
+    let best = null, bd = hit * hit;
+    for (const p of added) { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = { kind: 'add', p }; } }
+    for (const p of auto) { if (p.off) continue; const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = { kind: 'auto', p }; } }
+    if (best && best.kind === 'add') { added.splice(added.indexOf(best.p), 1); history.push({ t: 'unadd', p: best.p }); }
+    else if (best) { best.p.off = true; history.push({ t: 'off', p: best.p }); }
+    else { const p = { x, y }; added.push(p); history.push({ t: 'add', p }); }
+    draw();
+  });
+
+  $('gundo').addEventListener('click', () => {
+    const h = history.pop(); if (!h) return;
+    if (h.t === 'add') added.splice(added.indexOf(h.p), 1);
+    else if (h.t === 'unadd') added.push(h.p);
+    else if (h.t === 'off') h.p.off = false;
+    else if (h.t === 'pt') drawing.pop();
+    else if (h.t === 'line') { lines.pop(); drawing = h.pts; }
+    else if (h.t === 'popline') lines.push(h.ln);
+    else if (h.t === 'cls') h.p.cls = h.prev;
+    else if (h.t === 'on') h.p.off = true;
+    draw();
+  });
+
+  // manual branch lines
+  function setBmode(m) {
+    bmode = m;
+    root.querySelectorAll('[data-bmode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.bmode === m)));
+    $('gmanual').hidden = m !== 'manual';
+    updateTapHint(); draw();
+  }
+  function setTap(t) {
+    tapMode = t;
+    root.querySelectorAll('[data-tap]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tap === t)));
+    updateTapHint();
+  }
+  function updateTapHint() {
+    $('gtaphint').textContent = bmode === 'manual' && tapMode === 'line'
+      ? '지금은 탭하면 지경 선의 점이 찍혀요. 낟알을 고치려면 아래 "탭: 낟알 고치기"를 누르세요.'
+      : '빠진 낟알은 그 자리를 탭하면 더해지고(노란 테두리 점), 잘못 찍힌 점을 탭하면 빠져요. 확대한 뒤 밀어서 옮겨 가며 고치면 쉬워요.';
+  }
+  root.querySelectorAll('[data-bmode]').forEach(b => b.addEventListener('click', () => setBmode(b.dataset.bmode)));
+  root.querySelectorAll('[data-tap]').forEach(b => b.addEventListener('click', () => setTap(b.dataset.tap)));
+  $('glinesave').addEventListener('click', () => {
+    if (drawing.length < 2) { $('gstatus').textContent = '지경 선은 두 번 이상 탭해서 그어 주세요.'; return; }
+    lines.push(drawing); history.push({ t: 'line', pts: drawing }); drawing = [];
+    $('gstatus').textContent = '지경 ' + lines.length + '개를 그었어요.'; draw();
+  });
+  $('glinecancel').addEventListener('click', () => { drawing = []; draw(); });
+  $('glinepop').addEventListener('click', () => { const ln = lines.pop(); if (ln) history.push({ t: 'popline', ln }); draw(); });
+
+  function setGmode(m) {
+    gmode = m;
+    root.querySelectorAll('[data-gmode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.gmode === m)));
+    $('gbranchcard').hidden = m === 'loose';
+    $('gsensbox').hidden = $('gsenshint').hidden = m === 'loose';
+    if (m === 'loose' && bmode === 'manual') setBmode('auto');
+    $('gstatus').textContent = m === 'loose'
+      ? '쟁반이나 종이 위에 한 겹으로 펼친 낟알 사진을 고르세요. 사진은 이 폰 안에서만 처리돼요.'
+      : '파란 바탕이나 검은 바탕 위에 이삭을 펼쳐서 찍은 사진을 고르세요. 사진은 이 폰 안에서만 처리돼요.';
+    if (lastImg && reloadImage) reloadImage();
+  }
+  root.querySelectorAll('[data-gmode]').forEach(b => b.addEventListener('click', () => setGmode(b.dataset.gmode)));
+  $('gsens').addEventListener('change', () => { if (gmode === 'panicle') recount(); });
+  $('gmask').addEventListener('change', draw);
+
+  root.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => {
+    const st = $('gstage');
+    const cx = (st.scrollLeft + st.clientWidth / 2) / st.scrollWidth, cy = (st.scrollTop + st.clientHeight / 2) / st.scrollHeight;
+    zoom = +b.dataset.zoom;
+    view.style.width = (zoom * 100) + '%';
+    st.scrollLeft = cx * st.scrollWidth - st.clientWidth / 2; st.scrollTop = cy * st.scrollHeight - st.clientHeight / 2;
+    root.querySelectorAll('[data-zoom]').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+  }));
+
+  $('gsaveimg').addEventListener('click', () => {
+    if (!photo) return;
+    const name = ($('glabel').value.trim() || '립수') + '_' + counts().total + '립.jpg';
+    view.toBlob(blob => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }, 'image/jpeg', 0.9);
+  });
+
+  // Log (this device only)
+  function loadLog() { try { return JSON.parse(localStorage.getItem(GSTORE) || '[]'); } catch (e) { return []; } }
+  function saveLog() { try { localStorage.setItem(GSTORE, JSON.stringify(log)); return true; } catch (e) { return false; } }
+  let log = loadLog();
+  const ids = setupIds($('gacc'), $('grep'), 'rice-ids-' + fixedMode);
+  const msg = t => { $('glogmsg').textContent = t; };
+
+  function drawLog() {
+    const box = $('glog');
+    if (!log.length) { box.innerHTML = '<p class="empty">저장한 립수가 여기에 쌓여요.</p>'; return; }
+    if (gmode === 'loose') {
+      box.innerHTML = '<table><thead><tr><th>자원번호</th><th>반복</th><th>종자 수</th><th>자동</th><th>수정</th><th>메모</th><th>시각</th><th></th></tr></thead><tbody>' +
+        log.map((r, i) => '<tr><td></td><td class="num">' + (r.rep || '') + '</td><td class="num">' + r.total + '</td><td class="num">' + r.auto +
+          '</td><td class="num">+' + r.add + ' −' + r.off + '</td><td></td><td class="num">' + r.time +
+          '</td><td><button type="button" data-gdel="' + i + '" aria-label="이 기록 지우기">지우기</button></td></tr>').join('') + '</tbody></table>';
+    } else
+    box.innerHTML = '<table><thead><tr><th>자원번호</th><th>반복</th><th>립수</th><th>지경 수</th><th>지경별 (아래부터)</th><th>메모</th><th>시각</th><th></th></tr></thead><tbody>' +
+      log.map((r, i) => '<tr><td></td><td class="num">' + (r.rep || '') + '</td><td class="num">' + r.total + '</td><td class="num">' + ((r.branches || []).length || '–') +
+        '</td><td class="num">' + (r.branches || []).join(' ') + '</td><td></td><td class="num">' + r.time +
+        '</td><td><button type="button" data-gdel="' + i + '" aria-label="이 기록 지우기">지우기</button></td></tr>').join('') +
+      '</tbody></table>';
+    box.querySelectorAll('tbody tr').forEach((tr, i) => { tr.children[0].textContent = log[i].acc || ''; tr.children[gmode === 'loose' ? 5 : 5].textContent = log[i].label || ''; });
+    box.querySelectorAll('[data-gdel]').forEach(b => b.addEventListener('click', () => { log.splice(+b.dataset.gdel, 1); saveLog(); drawLog(); }));
+  }
+
+  $('gsave').addEventListener('click', () => {
+    if (!photo || !prep) { msg('저장할 값이 없어요. 먼저 이삭 사진을 고르세요.'); return; }
+    const c = counts(), d = new Date(), A = assign(), per = branchTable(A), id = ids.get();
+    log.unshift({ acc: id.acc, rep: id.rep, date: stamp(d),  label: $('glabel').value.trim(), total: c.total, auto: c.auto, add: c.add, off: c.off,
+      sens: +$('gsens').value, bmode: gmode === 'loose' ? 'loose' : bmode, branches: per.slice(1), unassigned: per[0],
+      time: d.toLocaleDateString('ko-KR', { month: '2-digit', day: '2-digit' }) + ' ' + d.toTimeString().slice(0, 5) });
+    msg(saveLog() ? '저장했어요 (' + (id.acc || '자원번호 없음') + ' 반복 ' + id.rep + '). 기록은 이 기기에만 남아요.' : '저장이 막혀 있어 앱을 닫으면 기록이 사라져요.');
+    if (lastImg) {
+      const k = lastImg.naturalWidth / W, P = q => Math.round(q * k * 10) / 10;
+      const branchOf = new Map(); A.dots.forEach((p, i) => branchOf.set(p, A.nos[i]));
+      const pt = (p, src) => { const o = { x: P(p.x), y: P(p.y), src, class: p.cls || null }; if (gmode !== 'loose') o.branch = branchOf.get(p) || 0; return o; };
+      const kc = { filled: 0, sterile: 0, unsure: 0, none: 0 }; liveDots().forEach(p => { kc[p.cls || 'none']++; });
+      keepTrain(lastImg, {
+        tool: gmode === 'loose' ? 'seed_count' : 'panicle_count', source_file: lastName,
+        acc: id.acc, rep: id.rep, date: stamp(d), memo: log[0].label,
+        total: c.total, auto_count: c.auto, added_count: c.add, removed_count: c.off, n_edited: c.add + c.off, sensitivity: +$('gsens').value,
+        class_counts: kc,
+        branch_mode: gmode === 'loose' ? null : bmode, branches: gmode === 'loose' ? null : per.slice(1),
+        before: { note: 'automatic points as first found', points: auto.map(p => ({ x: P(p.x), y: P(p.y) })) },
+        after: { points: auto.filter(p => !p.off).map(p => pt(p, 'auto')).concat(added.map(p => pt(p, 'added'))) },
+        removed: auto.filter(p => p.off).map(p => ({ x: P(p.x), y: P(p.y) }))
+      }, msg, '저장했어요 (' + (id.acc || '자원번호 없음') + ' 반복 ' + id.rep + ').');
+    }
+    ids.advance();
+    $('glabel').value = '';
+    drawLog();
+  });
+
+  $('gclearlog').addEventListener('click', ev => {
+    const b = ev.currentTarget;
+    if (b.dataset.armed) { log = []; saveLog(); drawLog(); b.textContent = '기록 모두 지우기'; delete b.dataset.armed; msg('기록을 모두 지웠어요.'); }
+    else { b.dataset.armed = '1'; b.textContent = '한 번 더 누르면 모두 지워져요'; setTimeout(() => { if (b.dataset.armed) { delete b.dataset.armed; b.textContent = '기록 모두 지우기'; } }, 4000); }
+  });
+
+  $('gcopy').addEventListener('click', () => {
+    if (!log.length) { msg('복사할 기록이 없어요.'); return; }
+    const q = s => '"' + String(s).replace(/"/g, '""') + '"';
+    const csv = gmode === 'loose'
+      ? ['자원번호,반복,종자수,자동,더함,뺌,메모,날짜시각'].concat(log.map(r =>
+          [q(r.acc || ''), r.rep || '', r.total, r.auto, r.add, r.off, q(r.label), r.date || r.time].join(','))).join('\n')
+      : ['자원번호,반복,립수,자동,더함,뺌,나누기정도,방식,1차지경수,지경별립수(아래부터),지경미배정,메모,날짜시각'].concat(log.map(r =>
+      [q(r.acc || ''), r.rep || '', r.total, r.auto, r.add, r.off, r.sens, r.bmode === 'loose' ? '흩은낟알' : (r.bmode === 'manual' ? '이삭-지경직접' : '이삭-지경자동'), (r.branches || []).length,
+       q((r.branches || []).join('|')), r.unassigned || 0, q(r.label), r.date || r.time].join(','))).join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(csv).then(() => msg('CSV를 복사했어요. 엑셀이나 메모에 붙여넣기 하세요.'), () => msg('복사가 막혀 있어요. 기록 표를 길게 눌러 직접 복사해 주세요.'));
+    else msg('복사가 막혀 있어요. 기록 표를 길게 눌러 직접 복사해 주세요.');
+  });
+
+  drawLog();
+}
+makeCounter('g', 'panicle');
+makeCounter('s', 'loose');
+
+// ---- main screen and navigation ---------------------------------------------------------
+(function () {
+  const views = ['home', 'leaf', 'grain', 'seed', 'shape', 'angle'];
+  const titles = { leaf: '잎색', grain: '개별 이삭', seed: '종자 개수', shape: '립형', angle: '각도' };
+  const ledes = {
+    home: '조사할 항목을 고르세요. 사진과 기록은 이 폰 안에만 저장돼요.',
+    leaf: '벼 잎을 찍어 올리면 잎 부분의 평균 색과 짙은 초록 정도(DGCI)를 계산해요. 같은 조명에서 찍은 사진끼리 비교하는 용도예요.',
+    grain: '이삭 하나씩 조사해요. 립수와 1차 지경별 립수를 세요. 이삭 조사 항목은 계속 추가될 예정이에요.',
+    seed: '한 겹으로 펼친 종자 사진에서 종자를 하나씩 찾아 개수를 세고, 탭으로 고칠 수 있어요.',
+    shape: '낟알의 립장(Feret)·립폭(MinFeret)·장폭비를 재요. 한 립씩(개별) 또는 사진 한 장의 여러 립을 한꺼번에(단체) 재요.',
+    angle: '사진 위에 점 3개를 찍어 잎 각도 같은 각을 재요.'
+  };
+  const LOGS = { leaf: ['rice-leaf-color-log'], grain: ['rice-grain-count-log'], seed: ['rice-seed-count-log'], shape: ['rice-shape-log', 'rice-batch-log'], angle: ['rice-angle-log'] };
+  const $ = id => document.getElementById(id);
+  function counts() {
+    const today = stamp(new Date()).slice(0, 10);
+    document.querySelectorAll('[data-count]').forEach(el => {
+      let tot = 0, td = 0;
+      for (const k of LOGS[el.dataset.count]) { let a = []; try { a = JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) {}
+        tot += a.length; td += a.filter(r => String(r.date || '').startsWith(today)).length; }
+      el.textContent = tot ? '기록 ' + tot + '건' + (td ? ' · 오늘 ' + td + '건' : '') : '아직 기록 없음';
+    });
+  }
+  function show(v, push) {
+    if (!views.includes(v)) v = 'home';
+    views.forEach(k => { $(k === 'home' ? 'home' : 'tab-' + k).hidden = k !== v; });
+    $('backbtn').hidden = v === 'home';
+    $('apptitle').innerHTML = v === 'home' ? '<span class="brandrow"><img src="icons/icon-192.png" alt="">PGBL phenotyping <span class="beta">베타</span></span>' : '';
+    document.body.classList.toggle('on-home', v === 'home');
+    document.body.classList.toggle('has-home', v === 'home');
+    $('homenav').hidden = v !== 'home';
+    if (window.__act) window.__act(v);
+    if (v !== 'home') $('apptitle').textContent = titles[v];
+    $('lede').textContent = ledes[v];
+    if (v === 'home') { counts(); $('soonmsg').textContent = ''; if (window.TrainStore) TrainStore.refresh(); }
+    window.scrollTo(0, 0);
+    if (push) history.pushState({ view: v }, '');
+  }
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => show(b.dataset.go, true)));
+  document.querySelectorAll('[data-soon]').forEach(b => b.addEventListener('click', () => {
+    $('soonmsg').textContent = '"' + b.dataset.soon + '"은(는) 다음 버전에서 추가될 예정이에요.';
+  }));
+  $('backbtn').addEventListener('click', () => { if (history.state && history.state.view && history.state.view !== 'home') history.back(); else show('home'); });
+  window.addEventListener('popstate', e => show((e.state && e.state.view) || 'home'));
+  history.replaceState({ view: 'home' }, '');
+  show('home');
+})();
+
+// ---- shared photo viewer with zoom, used by the single-grain and angle tools -------------
+function makeViewer(viewId, stageId, zoomAttr, maxSide) {
+  const view = document.getElementById(viewId), ctx = view.getContext('2d', { willReadFrequently: true });
+  const st = { view, ctx, img: null, data: null, W: 0, H: 0 };
+  document.querySelectorAll('[' + zoomAttr + ']').forEach(b => b.addEventListener('click', () => {
+    const stage = document.getElementById(stageId);
+    const cx = (stage.scrollLeft + stage.clientWidth / 2) / stage.scrollWidth, cy = (stage.scrollTop + stage.clientHeight / 2) / stage.scrollHeight;
+    view.style.width = (+b.getAttribute(zoomAttr) * 100) + '%';
+    stage.scrollLeft = cx * stage.scrollWidth - stage.clientWidth / 2; stage.scrollTop = cy * stage.scrollHeight - stage.clientHeight / 2;
+    document.querySelectorAll('[' + zoomAttr + ']').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+    if (st.redraw) st.redraw();
+  }));
+  st.load = (file, done, fail) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, maxSide / Math.max(im.naturalWidth, im.naturalHeight));
+      st.W = view.width = Math.round(im.naturalWidth * s); st.H = view.height = Math.round(im.naturalHeight * s);
+      ctx.drawImage(im, 0, 0, st.W, st.H); st.data = ctx.getImageData(0, 0, st.W, st.H); st.img = im;
+      URL.revokeObjectURL(url); done();
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); fail(); };
+    im.src = url;
+  };
+  st.point = ev => { const r = view.getBoundingClientRect(); return { x: (ev.clientX - r.left) * view.width / r.width, y: (ev.clientY - r.top) * view.height / r.height }; };
+  // about 3 screen pixels, whatever the photo size and zoom
+  st.unit = () => { const w = view.getBoundingClientRect().width || view.width; return Math.max(1.5, 3 * view.width / w); };
+  return st;
+}
+
+// a small log (list of records) with delete-one, clear-all and CSV copy
+function makeLog(key, boxId, msgId, clearId, copyId, columns, emptyText) {
+  let log; try { log = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { log = []; }
+  const save = () => { try { localStorage.setItem(key, JSON.stringify(log)); return true; } catch (e) { return false; } };
+  const msg = t => { document.getElementById(msgId).textContent = t; };
+  const draw = () => {
+    const box = document.getElementById(boxId);
+    if (!log.length) { box.innerHTML = '<p class="empty">' + emptyText + '</p>'; return; }
+    const head = '<tr>' + columns.map(c => '<th>' + c.h + '</th>').join('') + '<th></th></tr>';
+    box.innerHTML = '<table><thead>' + head + '</thead><tbody>' + log.map((r, i) => '<tr>' + columns.map(() => '<td></td>').join('') +
+      '<td><button type="button" data-del="' + i + '" aria-label="이 기록 지우기">지우기</button></td></tr>').join('') + '</tbody></table>';
+    box.querySelectorAll('tbody tr').forEach((tr, i) => columns.forEach((c, j) => { tr.children[j].textContent = c.show(log[i]); if (c.num) tr.children[j].className = 'num'; }));
+    box.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { log.splice(+b.dataset.del, 1); save(); draw(); }));
+  };
+  document.getElementById(clearId).addEventListener('click', ev => {
+    const b = ev.currentTarget;
+    if (b.dataset.armed) { log.length = 0; save(); draw(); b.textContent = '기록 모두 지우기'; delete b.dataset.armed; msg('기록을 모두 지웠어요.'); }
+    else { b.dataset.armed = '1'; b.textContent = '한 번 더 누르면 모두 지워져요'; setTimeout(() => { if (b.dataset.armed) { delete b.dataset.armed; b.textContent = '기록 모두 지우기'; } }, 4000); }
+  });
+  document.getElementById(copyId).addEventListener('click', () => {
+    if (!log.length) { msg('복사할 기록이 없어요.'); return; }
+    const csv = [columns.map(c => c.csvh || c.h).join(',')].concat(log.map(r => columns.map(c => c.csv ? c.csv(r) : csvq(c.show(r))).join(','))).join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(csv).then(() => msg('CSV를 복사했어요. 엑셀이나 메모에 붙여넣기 하세요.'), () => msg('복사가 막혀 있어요. 기록 표를 길게 눌러 직접 복사해 주세요.'));
+    else msg('복사가 막혀 있어요. 기록 표를 길게 눌러 직접 복사해 주세요.');
+  });
+  draw();
+  return { add: r => { log.unshift(r); const ok = save(); draw(); return ok; }, msg };
+}
+
+// ---- 립형 (한 립): 1 cm on a ruler, then tap the grain -------------------------------------
+(function () {
+  const $ = id => document.getElementById(id);
+  const V = makeViewer('hview', 'hstage', 'data-hzoom', 2000);
+  V.redraw = () => draw();
+  let step = 'none', scalePts = [], pxPerCm = null, grain = null, mask = null, editing = false, fileName = '';
+  const ROLES = ['length_end_1', 'length_end_2', 'width_end_1', 'width_end_2'];
+  const ends = g => [g.a1, g.a2, g.b1, g.b2];
+  function setEdit(on) { editing = !!on && !!grain; $('hedit').setAttribute('aria-pressed', String(editing)); $('hedit').disabled = !grain; }
+  const ids = setupIds($('hacc'), $('hrep'), 'rice-ids-shape');
+  const fmt = v => v.toFixed(2);
+  const log = makeLog('rice-shape-log', 'hlog', 'hlogmsg', 'hclearlog', 'hcopy', [
+    { h: '자원번호', show: r => r.acc || '' },
+    { h: '반복', show: r => String(r.rep || ''), num: true, csv: r => r.rep || '' },
+    { h: '립장 mm', csvh: '립장mm', show: r => fmt(r.len), num: true, csv: r => r.len.toFixed(3) },
+    { h: '립폭 mm', csvh: '립폭mm', show: r => fmt(r.wid), num: true, csv: r => r.wid.toFixed(3) },
+    { h: '장폭비', show: r => fmt(r.ratio), num: true, csv: r => r.ratio.toFixed(3) },
+    { h: '메모', show: r => r.label || '' },
+    { h: '시각', csvh: '날짜시각', show: r => r.time, csv: r => r.date },
+    { h: '1cm 픽셀', csvh: '1cm픽셀', show: r => r.pxPerCm.toFixed(1), num: true, csv: r => r.pxPerCm.toFixed(1) }
+  ], '저장한 립형이 여기에 쌓여요.');
+
+  function stepText() {
+    $('hstep').textContent = step === 'scale1' ? '① 자에서 눈금 하나(예: 1 cm)를 탭하세요. 확대하면 더 정확해요.'
+      : step === 'scale2' ? '② 1 cm 떨어진 다음 눈금(예: 2 cm)을 탭하세요.'
+      : step === 'grain' ? '③ 잴 낟알을 탭하세요. 다른 낟알을 탭하면 그 낟알로 바뀌어요.'
+      : '사진을 고르면 순서를 안내할게요.';
+  }
+  function draw() {
+    if (!V.data) return;
+    V.ctx.putImageData(V.data, 0, 0);
+    const u = V.unit();
+    if (grain) {
+      grain.L = Math.hypot(grain.a1.x - grain.a2.x, grain.a1.y - grain.a2.y);
+      grain.Wd = Math.max(1e-6, Math.hypot(grain.b1.x - grain.b2.x, grain.b1.y - grain.b2.y));
+      const o = V.ctx.getImageData(0, 0, V.W, V.H), d = o.data;
+      for (const i of grain.pix) { d[i * 4] = d[i * 4] * 0.5; d[i * 4 + 1] = d[i * 4 + 1] * 0.5 + 115; d[i * 4 + 2] = d[i * 4 + 2] * 0.5 + 127; }
+      V.ctx.putImageData(o, 0, 0);
+      V.ctx.lineWidth = Math.max(2, u * 0.6);
+      V.ctx.strokeStyle = '#ff2d55';
+      V.ctx.beginPath(); V.ctx.moveTo(grain.a1.x, grain.a1.y); V.ctx.lineTo(grain.a2.x, grain.a2.y); V.ctx.stroke();
+      V.ctx.strokeStyle = '#ffd400';
+      V.ctx.beginPath(); V.ctx.moveTo(grain.b1.x, grain.b1.y); V.ctx.lineTo(grain.b2.x, grain.b2.y); V.ctx.stroke();
+      if (editing) ends(grain).forEach((q, i) => { V.ctx.fillStyle = i < 2 ? '#ff2d55' : '#ffd400'; V.ctx.strokeStyle = '#ffffff'; V.ctx.lineWidth = Math.max(1.5, u * 0.4);
+        V.ctx.beginPath(); V.ctx.arc(q.x, q.y, u * 1.6, 0, Math.PI * 2); V.ctx.fill(); V.ctx.stroke(); });
+    }
+    if (scalePts.length) {
+      V.ctx.strokeStyle = '#ffd400'; V.ctx.fillStyle = '#ffd400'; V.ctx.lineWidth = Math.max(2, u * 0.5);
+      V.ctx.beginPath(); scalePts.forEach((p, i) => i ? V.ctx.lineTo(p.x, p.y) : V.ctx.moveTo(p.x, p.y)); V.ctx.stroke();
+      for (const p of scalePts) { V.ctx.beginPath(); V.ctx.arc(p.x, p.y, u, 0, Math.PI * 2); V.ctx.fill(); }
+    }
+  }
+  function show() {
+    const mm = pxPerCm ? 10 / pxPerCm : 0;
+    $('hscale').textContent = pxPerCm ? pxPerCm.toFixed(1) + ' 픽셀' : '–';
+    $('hlen').textContent = grain && pxPerCm ? fmt(grain.L * mm) : '–';
+    $('hwid').textContent = grain && pxPerCm ? fmt(grain.Wd * mm) : '–';
+    $('hratio').textContent = grain ? fmt(grain.L / grain.Wd) : '–';
+    stepText();
+  }
+  function warn(t) { $('hwarn').hidden = !t; $('hwarn').textContent = t || ''; }
+
+  // grain mask: pixels whose R-B differs from the backdrop (Otsu split), cleaned
+  function buildMask() {
+    const { W, H, data } = V, N = W * H, d = new Float32Array(N);
+    for (let i = 0; i < N; i++) d[i] = data.data[i * 4] - data.data[i * 4 + 2];
+    const hist = new Float64Array(512); for (let i = 0; i < N; i++) hist[Math.max(0, Math.min(511, Math.round(d[i]) + 256))]++;
+    let sum = 0; for (let v = 0; v < 512; v++) sum += v * hist[v];
+    let wB = 0, sB = 0, best = -1, t = 256;
+    for (let v = 0; v < 512; v++) { wB += hist[v]; if (!wB) continue; const wF = N - wB; if (!wF) break;
+      sB += v * hist[v]; const bv = wB * wF * (sB / wB - (sum - sB) / wF) ** 2; if (bv > best) { best = bv; t = v; } }
+    let m = new Uint8Array(N); for (let i = 0; i < N; i++) m[i] = d[i] > t - 256 ? 1 : 0;
+    m = open3(m, W, H); fillSmallHoles(m, W, H, Math.round(N / 2000));
+    return m;
+  }
+  function pickGrain(p) {
+    const { W, H } = V; if (!mask) mask = buildMask();
+    let x0 = Math.round(p.x), y0 = Math.round(p.y), seed = -1;
+    const R = Math.round(V.unit() * 4);
+    let bd = 1e9;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const x = x0 + dx, y = y0 + dy;
+      if (x < 0 || y < 0 || x >= W || y >= H || !mask[y * W + x]) continue; const dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; seed = y * W + x; } }
+    if (seed < 0) { warn('탭한 곳에서 낟알을 찾지 못했어요. 낟알 한가운데를 탭해 보세요.'); return; }
+    const pix = [], seen = new Uint8Array(W * H), q = [seed]; seen[seed] = 1; let edge = false;
+    while (q.length) { const i = q.pop(), x = i % W, y = (i / W) | 0; pix.push(i);
+      if (x <= 1 || y <= 1 || x >= W - 2 || y >= H - 2) edge = true;
+      for (const j of [i - 1, i + 1, i - W, i + W]) if (j >= 0 && j < W * H && Math.abs(j % W - x) <= 1 && mask[j] && !seen[j]) { seen[j] = 1; q.push(j); } }
+    // Feret (longest caliper) = length, MinFeret (narrowest caliper) = width, same as the batch tool and ImageJ
+    const inG = new Uint8Array(W * H); for (const i of pix) inG[i] = 1;
+    const corners = [];
+    for (const i of pix) { const x = i % W, y = (i / W) | 0;
+      if (x === 0 || y === 0 || x === W - 1 || y === H - 1 || !inG[i - 1] || !inG[i + 1] || !inG[i - W] || !inG[i + W])
+        corners.push([x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]); }
+    const hull = convexHull(corners);
+    let fa = hull[0], fb = hull[0], fd = -1;
+    for (let i = 0; i < hull.length; i++) for (let j = i + 1; j < hull.length; j++) {
+      const dd = (hull[i][0] - hull[j][0]) ** 2 + (hull[i][1] - hull[j][1]) ** 2; if (dd > fd) { fd = dd; fa = hull[i]; fb = hull[j]; } }
+    let mw = 1e18, w1 = null, w2 = null;
+    for (let i = 0; i < hull.length; i++) {
+      const p0 = hull[i], p1 = hull[(i + 1) % hull.length], ex = p1[0] - p0[0], ey = p1[1] - p0[1], el = Math.hypot(ex, ey); if (!el) continue;
+      let wmax = -1, far = null;
+      for (const q of hull) { const v = Math.abs((q[0] - p0[0]) * ey - (q[1] - p0[1]) * ex) / el; if (v > wmax) { wmax = v; far = q; } }
+      if (wmax < mw) { mw = wmax; const t = ((far[0] - p0[0]) * ex + (far[1] - p0[1]) * ey) / (el * el);
+        w1 = { x: far[0], y: far[1] }; w2 = { x: p0[0] + t * ex, y: p0[1] + t * ey }; }
+    }
+    const a1 = { x: fa[0], y: fa[1] }, a2 = { x: fb[0], y: fb[1] };
+    const L = Math.sqrt(fd), Wd = mw;
+    grain = { pix, L, Wd, a1, a2, b1: w1, b2: w2, tap: { x: p.x, y: p.y } };
+    grain.auto = ends(grain).map(q => ({ x: q.x, y: q.y }));
+    setEdit(false);
+    const fill = pix.length / (Math.PI / 4 * L * Wd);
+    warn(edge ? '선택한 영역이 사진 가장자리에 닿아 있어요. 낟알 전체가 사진 안에 들어오게 찍어 주세요.'
+      : pix.length > W * H * 0.05 ? '선택한 영역이 너무 커요. 낟알이 자나 다른 물체와 닿아 있는지 확인해 주세요.'
+      : (fill < 0.7 || fill > 1.3) ? '낟알 모양이 매끈하게 잡히지 않았어요. 다른 물체와 닿아 있거나 그림자가 섞였을 수 있어요(분홍 선=립장, 노란 선=립폭).'
+      : '');
+  }
+  function onPhoto(ev) {
+    const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
+    V.load(f, () => {
+      scalePts = []; pxPerCm = null; grain = null; mask = null; step = 'scale1'; warn(''); fileName = f.name; setEdit(false);
+      $('hstatus').textContent = '자에서 1cm를 지정한 뒤 낟알을 탭하세요.';
+      if (!$('hlabel').value) $('hlabel').value = f.name.replace(/\.[^.]+$/, '').slice(0, 40);
+      draw(); show();
+    }, () => { $('hstatus').textContent = '이 사진 형식을 열 수 없어요. JPG나 PNG로 다시 골라 주세요.'; });
+  }
+  $('hphoto').addEventListener('change', onPhoto);
+  $('hgallery').addEventListener('change', onPhoto);
+  $('hrescale').addEventListener('click', () => { if (!V.data) return; scalePts = []; pxPerCm = null; step = 'scale1'; draw(); show(); });
+  V.view.addEventListener('click', ev => {
+    if (!V.data) return;
+    const p = V.point(ev);
+    if (step === 'scale1') { scalePts = [p]; step = 'scale2'; }
+    else if (step === 'scale2') {
+      const d = Math.hypot(p.x - scalePts[0].x, p.y - scalePts[0].y);
+      if (d < 5) return;
+      scalePts.push(p); pxPerCm = d; step = 'grain';
+    } else if (editing && grain) {
+      const E = ends(grain); let bi = 0, bd = 1e18; E.forEach((q, i) => { const dd = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (dd < bd) { bd = dd; bi = i; } });
+      E[bi].x = p.x; E[bi].y = p.y; E[bi].moved = true;
+    } else { pickGrain(p); }
+    draw(); show();
+  });
+  $('hedit').addEventListener('click', () => { setEdit(!editing); draw();
+    $('hstep').textContent = editing ? '끝점 근처를 탭하면 가장 가까운 끝점이 그 자리로 옮겨져요(빨강=립장, 노랑=립폭). 다시 누르면 낟알 고르기로 돌아가요.' : '③ 잴 낟알을 탭하세요.'; });
+  $('hsave').addEventListener('click', () => {
+    if (!grain || !pxPerCm) { log.msg('먼저 1cm를 지정하고 낟알을 탭하세요.'); return; }
+    const mm = 10 / pxPerCm, id = ids.get(), d = new Date();
+    const ok = log.add({ acc: id.acc, rep: id.rep, len: grain.L * mm, wid: grain.Wd * mm, ratio: grain.L / grain.Wd, pxPerCm,
+      label: $('hlabel').value.trim(), date: stamp(d), time: d.toLocaleDateString('ko-KR', { month: '2-digit', day: '2-digit' }) + ' ' + d.toTimeString().slice(0, 5) });
+    const said = ok ? '저장했어요 (' + (id.acc || '자원번호 없음') + ' 반복 ' + id.rep + ').' : '저장이 막혀 있어 앱을 닫으면 기록이 사라져요.';
+    log.msg(said);
+    if (V.img) {
+      const k = V.img.naturalWidth / V.W, P = q => ({ x: Math.round(q.x * k * 10) / 10, y: Math.round(q.y * k * 10) / 10 });
+      const fin = ends(grain);
+      keepTrain(V.img, {
+        tool: 'grain_shape_single', source_file: fileName, acc: id.acc, rep: id.rep, date: stamp(d), memo: $('hlabel').value.trim(),
+        value: { length_mm: grain.L * mm, width_mm: grain.Wd * mm, ratio: grain.L / grain.Wd }, definition: 'Feret / MinFeret',
+        px_per_cm: pxPerCm * k, scale_points: scalePts.map(P), tap_point: P(grain.tap),
+        n_edited: fin.filter(q => q.moved).length,
+        before: { points: grain.auto.map((q, i) => Object.assign(P(q), { role: ROLES[i] })) },
+        after: { points: fin.map((q, i) => Object.assign(P(q), { role: ROLES[i], src: q.moved ? 'moved' : 'auto' })) }
+      }, log.msg, said);
+    }
+    ids.advance(); $('hlabel').value = '';
+  });
+  show();
+})();
+
+// ---- 각도: three taps ------------------------------------------------------------------------
+(function () {
+  const $ = id => document.getElementById(id);
+  const V = makeViewer('aview', 'astage', 'data-azoom', 1800);
+  V.redraw = () => draw();
+  let pts = [], firstPts = null, fileName = '';
+  const AROLES = ['stem', 'vertex', 'leaf'];
+  const ids = setupIds($('aacc'), $('arep'), 'rice-ids-angle');
+  const log = makeLog('rice-angle-log', 'alog', 'alogmsg', 'aclearlog', 'acopy', [
+    { h: '자원번호', show: r => r.acc || '' },
+    { h: '반복', show: r => String(r.rep || ''), num: true, csv: r => r.rep || '' },
+    { h: '각도 °', csvh: '각도deg', show: r => r.angle.toFixed(1), num: true, csv: r => r.angle.toFixed(2) },
+    { h: '메모', show: r => r.label || '' },
+    { h: '시각', csvh: '날짜시각', show: r => r.time, csv: r => r.date }
+  ], '저장한 각도가 여기에 쌓여요.');
+  const angle = () => {
+    if (pts.length < 3) return null;
+    const [A, B, C] = pts, a1 = Math.atan2(A.y - B.y, A.x - B.x), a2 = Math.atan2(C.y - B.y, C.x - B.x);
+    let d = Math.abs(a1 - a2) * 180 / Math.PI; if (d > 180) d = 360 - d; return d;
+  };
+  function draw() {
+    if (!V.data) return;
+    const c = V.ctx, u = V.unit();
+    c.putImageData(V.data, 0, 0);
+    if (pts.length >= 2) {
+      c.lineWidth = Math.max(2, u * 0.7); c.strokeStyle = '#ffffff';
+      c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.stroke();
+      c.lineWidth = Math.max(1, u * 0.35); c.strokeStyle = '#e8322b';
+      c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.stroke();
+    }
+    if (pts.length === 3) {
+      const [A, B, C] = pts, a1 = Math.atan2(A.y - B.y, A.x - B.x), a2 = Math.atan2(C.y - B.y, C.x - B.x);
+      let s = a1, e = a2, dd = e - s; while (dd > Math.PI) dd -= 2 * Math.PI; while (dd < -Math.PI) dd += 2 * Math.PI;
+      const r = Math.min(Math.hypot(A.x - B.x, A.y - B.y), Math.hypot(C.x - B.x, C.y - B.y)) * 0.35;
+      c.strokeStyle = '#ffd400'; c.lineWidth = Math.max(2, u * 0.5);
+      c.beginPath(); c.arc(B.x, B.y, r, s, s + dd, dd < 0); c.stroke();
+      const mid = s + dd / 2;
+      c.font = 'bold ' + Math.round(u * 6) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const tx = B.x + Math.cos(mid) * (r + u * 7), ty = B.y + Math.sin(mid) * (r + u * 7);
+      c.lineWidth = u * 1.2; c.strokeStyle = '#000000'; c.strokeText(angle().toFixed(1) + '°', tx, ty);
+      c.fillStyle = '#ffd400'; c.fillText(angle().toFixed(1) + '°', tx, ty);
+    }
+    pts.forEach((p, i) => {
+      c.fillStyle = i === 1 ? '#ffd400' : '#e8322b'; c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(1.5, u * 0.35);
+      c.beginPath(); c.arc(p.x, p.y, u * 1.4, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.font = 'bold ' + Math.round(u * 4) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = '#000000'; c.fillText(String(i + 1), p.x, p.y);
+    });
+  }
+  function show() {
+    const a = angle();
+    $('aval').textContent = a == null ? '–' : a.toFixed(1) + '°';
+    $('aundo').disabled = !pts.length; $('areset').disabled = !pts.length;
+    $('astep').textContent = !V.data ? '① 줄기 위 한 점 → ② 꺾이는 곳(꼭짓점) → ③ 잎 위 한 점 순서로 탭하세요.'
+      : pts.length === 0 ? '① 줄기 위 한 점을 탭하세요.' : pts.length === 1 ? '② 꺾이는 곳(꼭짓점)을 탭하세요.' : pts.length === 2 ? '③ 잎 위 한 점을 탭하세요.'
+      : '다 찍었어요. 점을 고치려면 그 근처를 탭하면 가장 가까운 점이 옮겨져요.';
+  }
+  function onPhoto(ev) {
+    const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
+    V.load(f, () => { pts = []; firstPts = null; fileName = f.name; $('astatus').textContent = '점 3개를 차례로 탭하세요.'; if (!$('alabel').value) $('alabel').value = f.name.replace(/\.[^.]+$/, '').slice(0, 40); draw(); show(); },
+      () => { $('astatus').textContent = '이 사진 형식을 열 수 없어요. JPG나 PNG로 다시 골라 주세요.'; });
+  }
+  $('aphoto').addEventListener('change', onPhoto);
+  $('agallery').addEventListener('change', onPhoto);
+  V.view.addEventListener('click', ev => {
+    if (!V.data) return;
+    const p = V.point(ev);
+    if (pts.length < 3) { pts.push(p); if (pts.length === 3 && !firstPts) firstPts = pts.map(q => ({ x: q.x, y: q.y })); }
+    else { let bi = 0, bd = 1e18; pts.forEach((q, i) => { const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (d < bd) { bd = d; bi = i; } }); p.moved = true; pts[bi] = p; }
+    draw(); show();
+  });
+  $('aundo').addEventListener('click', () => { pts.pop(); draw(); show(); });
+  $('areset').addEventListener('click', () => { pts = []; firstPts = null; draw(); show(); });
+  $('asave').addEventListener('click', () => {
+    const a = angle(); if (a == null) { log.msg('점 3개를 먼저 찍으세요.'); return; }
+    const id = ids.get(), d = new Date();
+    const ok = log.add({ acc: id.acc, rep: id.rep, angle: a, pts: pts.map(p => [Math.round(p.x), Math.round(p.y)]),
+      label: $('alabel').value.trim(), date: stamp(d), time: d.toLocaleDateString('ko-KR', { month: '2-digit', day: '2-digit' }) + ' ' + d.toTimeString().slice(0, 5) });
+    const said = ok ? '저장했어요 (' + (id.acc || '자원번호 없음') + ' 반복 ' + id.rep + ', ' + a.toFixed(1) + '°). 같은 사진에서 다음 잎을 재려면 점을 다시 찍으세요.' : '저장이 막혀 있어 앱을 닫으면 기록이 사라져요.';
+    log.msg(said);
+    if (V.img) {
+      const k = V.img.naturalWidth / V.W, P = q => ({ x: Math.round(q.x * k * 10) / 10, y: Math.round(q.y * k * 10) / 10 });
+      const fp = firstPts || pts;
+      keepTrain(V.img, {
+        tool: 'leaf_angle', source_file: fileName, acc: id.acc, rep: id.rep, date: stamp(d), memo: $('alabel').value.trim(),
+        value: { angle_deg: a }, n_edited: pts.filter(q => q.moved).length,
+        before: { note: 'first three taps', points: fp.map((q, i) => Object.assign(P(q), { role: AROLES[i] })) },
+        after: { points: pts.map((q, i) => Object.assign(P(q), { role: AROLES[i], src: q.moved ? 'moved' : 'auto' })) }
+      }, log.msg, said);
+    }
+    ids.advance(); pts = []; firstPts = null; draw(); show();
+  });
+  show();
+})();
+
+// Batch grain shape (like the ImageJ macro): grains inside a region, told apart from a tapped
+// background colour, each measured by Feret (longest caliper = length), MinFeret (narrowest
+// caliper = width), Feret/MinFeret and area. Lengths are in pixels; the caller converts.
+function rgb2cbcr(r, g, b) { return [128 - 0.168736 * r - 0.331264 * g + 0.5 * b, 128 + 0.5 * r - 0.418688 * g - 0.081312 * b]; }
+
+function batchShape(data, W, H, stride, roi, bg) {
+  const st = stride || 4;
+  const x0 = Math.max(0, Math.round(roi.x0)), y0 = Math.max(0, Math.round(roi.y0));
+  const x1 = Math.min(W, Math.round(roi.x1)), y1 = Math.min(H, Math.round(roi.y1));
+  const w = x1 - x0, h = y1 - y0, N = w * h;
+  if (w < 10 || h < 10) return null;
+  // colour distance from the background in the Cb/Cr plane (brightness ignored, so shading matters less)
+  const [cb0, cr0] = rgb2cbcr(bg[0], bg[1], bg[2]);
+  const d = new Float32Array(N), hist = new Float64Array(256);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const j = ((y + y0) * W + x + x0) * st, [cb, cr] = rgb2cbcr(data[j], data[j + 1], data[j + 2]);
+    const v = Math.hypot(cb - cb0, cr - cr0); d[y * w + x] = v; hist[Math.min(255, Math.round(v))]++;
+  }
+  // Otsu split between "background-like" and "different"
+  let sum = 0; for (let v = 0; v < 256; v++) sum += v * hist[v];
+  let wB = 0, sB = 0, best = -1, t = 0;
+  for (let v = 0; v < 256; v++) { wB += hist[v]; if (!wB) continue; const wF = N - wB; if (!wF) break;
+    sB += v * hist[v]; const bv = wB * wF * (sB / wB - (sum - sB) / wF) ** 2; if (bv > best) { best = bv; t = v; } }
+  let m = new Uint8Array(N); for (let i = 0; i < N; i++) m[i] = d[i] > t ? 1 : 0;
+  m = open3(m, w, h);
+  fillSmallHoles(m, w, h, Math.round(N / 50));          // holes inside a grain (glare), not between grains
+  const comp = labelComps(m, w, h, 8);
+  const n = comp.n, lab = comp.lab;
+  // boundary pixels per component -> convex hull of their pixel corners -> calipers
+  const pts = Array.from({ length: n + 1 }, () => []);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, c = lab[i]; if (!c) continue;
+    if (x === 0 || y === 0 || x === w - 1 || y === h - 1 || lab[i - 1] !== c || lab[i + 1] !== c || lab[i - w] !== c || lab[i + w] !== c)
+      pts[c].push(x, y); }
+  const out = [];
+  for (let c = 1; c <= n; c++) {
+    if (comp.area[c] < 20) continue;
+    const g = measureOutline(pts[c], x0, y0, comp.area[c]);
+    g.id = c; g.edge = !!comp.edge[c];
+    out.push(g);
+  }
+  return { grains: out, lab, x0, y0, w, h, thr: t };
+}
+
+// Feret / MinFeret / hull of one object from its boundary pixels (flat list x0,y0,x1,y1,... in local coords)
+function measureOutline(q, ox, oy, area) {
+  const P = [];
+  for (let k = 0; k < q.length; k += 2) { const x = q[k] + ox, y = q[k + 1] + oy; P.push([x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]); }
+  const hull = convexHull(P);
+  let fer = 0;
+  for (let i = 0; i < hull.length; i++) for (let j = i + 1; j < hull.length; j++) {
+    const dd = (hull[i][0] - hull[j][0]) ** 2 + (hull[i][1] - hull[j][1]) ** 2; if (dd > fer) fer = dd; }
+  fer = Math.sqrt(fer);
+  let mf = 1e9;
+  for (let i = 0; i < hull.length; i++) {
+    const p = hull[i], r = hull[(i + 1) % hull.length], ex = r[0] - p[0], ey = r[1] - p[1], L = Math.hypot(ex, ey); if (!L) continue;
+    let wmax = 0; for (const s of hull) { const v = Math.abs((s[0] - p[0]) * ey - (s[1] - p[1]) * ex) / L; if (v > wmax) wmax = v; }
+    if (wmax < mf) mf = wmax;
+  }
+  if (mf === 1e9) mf = 1;
+  let ha = 0; for (let i = 0; i < hull.length; i++) { const p = hull[i], r = hull[(i + 1) % hull.length]; ha += p[0] * r[1] - r[0] * p[1]; }
+  ha = Math.abs(ha) / 2;
+  let sx = 0, sy = 0; for (let k = 0; k < q.length; k += 2) { sx += q[k]; sy += q[k + 1]; }
+  return { area, feret: fer, minFeret: mf, solidity: ha ? Math.min(1, area / ha) : 1, cx: sx / (q.length / 2) + ox, cy: sy / (q.length / 2) + oy, hull };
+}
+
+// Splits one stuck group into k grains: watershed on the distance map from the k strongest,
+// well-separated peaks. Returns the measured pieces (or null if it cannot find k peaks).
+function splitGroup(res, g, k) {
+  const { lab, w, x0, y0 } = res;
+  let bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1;
+  for (const p of g.hull) { bx0 = Math.min(bx0, p[0] - x0); by0 = Math.min(by0, p[1] - y0); bx1 = Math.max(bx1, p[0] - x0); by1 = Math.max(by1, p[1] - y0); }
+  bx0 = Math.max(0, Math.floor(bx0) - 1); by0 = Math.max(0, Math.floor(by0) - 1); bx1 = Math.min(w - 1, Math.ceil(bx1)); by1 = Math.min(res.h - 1, Math.ceil(by1));
+  const W = bx1 - bx0 + 1, H = by1 - by0 + 1, m = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) m[y * W + x] = lab[(y + by0) * w + x + bx0] === g.id ? 1 : 0;
+  const d = gauss(edt(m, W, H), W, H, 1.0);
+  // peaks: local maxima, strongest first, at least ~half a grain width apart
+  let dmax = 0; for (let i = 0; i < d.length; i++) if (d[i] > dmax) dmax = d[i];
+  const minSep = Math.max(3, dmax * 1.2), cand = [];
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x, v = d[i]; if (!m[i] || v < dmax * 0.35) continue;
+    if (v >= d[i - 1] && v >= d[i + 1] && v >= d[i - W] && v >= d[i + W] && v >= d[i - W - 1] && v >= d[i - W + 1] && v >= d[i + W - 1] && v >= d[i + W + 1]) cand.push(i); }
+  cand.sort((a, b) => d[b] - d[a]);
+  const peaks = [];
+  for (const i of cand) { const x = i % W, y = (i / W) | 0;
+    if (peaks.every(p => (p.x - x) ** 2 + (p.y - y) ** 2 >= minSep * minSep)) peaks.push({ x, y }); if (peaks.length === k) break; }
+  if (peaks.length < 2) return null;
+  const mk = new Int32Array(W * H); peaks.forEach((p, j) => { mk[p.y * W + p.x] = j + 1; });
+  const ws = watershed(d, mk, m, W, H);
+  const pts = peaks.map(() => []), area = peaks.map(() => 0);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const r = ws[y * W + x]; if (!r) continue; area[r - 1]++;
+    if (x === 0 || y === 0 || x === W - 1 || y === H - 1 || ws[y * W + x - 1] !== r || ws[y * W + x + 1] !== r || ws[(y - 1) * W + x] !== r || ws[(y + 1) * W + x] !== r) pts[r - 1].push(x, y); }
+  return peaks.map((_, j) => { const piece = measureOutline(pts[j], bx0 + x0, by0 + y0, area[j]); piece.id = g.id * 1000 + j + 1; piece.edge = false; piece.parent = g.id; return piece; });
+}
+
+// Andrew's monotone chain
+function convexHull(P) {
+  P.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  up.pop(); lo.pop(); return lo.concat(up);
+}
+
+// Sorts objects into kinds, by the filter settings o:
+//   edge   - touches the region border (removed, not counted)
+//   size   - outside the absolute size range in mm^2 (removed)
+//   small  - much smaller than the typical grain: broken grain, dust (removed)
+//   stuck  - much bigger than the typical grain: grains stuck together (counted by area, not measured)
+//   shape  - outline not smooth/convex (low solidity): counted, not measured
+//   single - measured
+// The typical grain is the median area of the middle-sized objects.
+function classifyGrains(grains, pxPerMm, o) {
+  o = Object.assign({ relLow: 0.5, relHigh: 1.6, minSol: 0.9, minMm2: 3, maxMm2: 50 }, o || {});
+  const inner = grains.filter(g => !g.edge);
+  const areas = inner.map(g => g.area).sort((a, b) => a - b);
+  const med0 = areas[areas.length >> 1] || 1;
+  const mid = areas.filter(a => a > 0.5 * med0 && a < 1.5 * med0), med = mid.length ? mid[mid.length >> 1] : med0;
+  let total = 0;
+  const n = { edge: 0, size: 0, small: 0, stuck: 0, shape: 0, single: 0 };
+  for (const g of grains) {
+    const mm2 = pxPerMm ? g.area / (pxPerMm * pxPerMm) : null;
+    g.count = 0;
+    if (g.edge) g.kind = 'edge';
+    else if (mm2 != null && (mm2 < o.minMm2 || mm2 > o.maxMm2 * 4)) g.kind = 'size';
+    else if (g.area > o.relHigh * med) { g.kind = 'stuck'; g.count = Math.max(2, Math.round(g.area / med)); }
+    else if (g.area < o.relLow * med) g.kind = 'small';
+    else if (g.solidity < o.minSol) { g.kind = 'shape'; g.count = Math.max(1, Math.round(g.area / med)); }
+    else { g.kind = 'single'; g.count = 1; }
+    n[g.kind]++; total += g.count;
+  }
+  return { total, singles: grains.filter(g => g.kind === 'single'), stuck: grains.filter(g => g.kind === 'stuck'), typicalArea: med, n };
+}
+
+// ---- 립형 tab: 개별 / 단체 switch -----------------------------------------------------------
+(function () {
+  const btns = document.querySelectorAll('[data-smode]');
+  const show = m => {
+    document.getElementById('hpane').hidden = m !== 'one';
+    document.getElementById('qpane').hidden = m !== 'many';
+    btns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.smode === m)));
+    try { localStorage.setItem('rice-app-smode', m); } catch (e) {}
+  };
+  btns.forEach(b => b.addEventListener('click', () => show(b.dataset.smode)));
+  let m = 'many'; try { m = localStorage.getItem('rice-app-smode') || 'many'; } catch (e) {}
+  show(m === 'one' ? 'one' : 'many');
+})();
+
+// ---- 단체 립형 ---------------------------------------------------------------------------------
+(function () {
+  const $ = id => document.getElementById(id);
+  const V = makeViewer('qview', 'qstage', 'data-qzoom', 3000);
+  let tool = 'roi', roi = null, roiPts = [], bg = null, bgPt = null, squares = [], twoPts = [], pxPerCm = null;
+  let res = null, cls = null, dropped = new Set(), busy = false, addPts = [], fileName = '';
+  const FDEF = { relLow: 0.5, relHigh: 1.6, minSol: 0.9, minMm2: 3, maxMm2: 50, split: false };
+  let F = Object.assign({}, FDEF);
+  try { Object.assign(F, JSON.parse(localStorage.getItem('rice-batch-filter') || '{}')); } catch (e) {}
+  const fIds = { relLow: 'qf-low', relHigh: 'qf-high', minSol: 'qf-sol', minMm2: 'qf-min', maxMm2: 'qf-max' };
+  const fShow = () => { for (const k in fIds) $(fIds[k]).value = F[k]; $('qf-split').checked = !!F.split; };
+  const fSave = () => { try { localStorage.setItem('rice-batch-filter', JSON.stringify(F)); } catch (e) {} };
+  V.redraw = () => draw();
+  const ids = setupIds($('qacc'), $('qrep'), 'rice-ids-batch');
+  const f2 = v => v.toFixed(2), msd = a => { const n = a.length, m = a.reduce((x, y) => x + y, 0) / n;
+    return [m, n > 1 ? Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (n - 1)) : 0]; };
+  const log = makeLog('rice-batch-log', 'qlog', 'qlogmsg', 'qclearlog', 'qcopy', [
+    { h: '자원번호', show: r => r.acc || '' },
+    { h: '반복', show: r => String(r.rep || ''), num: true, csv: r => r.rep || '' },
+    { h: '낟알 수', csvh: '낟알수', show: r => String(r.n), num: true, csv: r => r.n },
+    { h: '잰 낟알', csvh: '잰낟알수', show: r => String(r.nm), num: true, csv: r => r.nm },
+    { h: '립장', csvh: '립장Feret평균mm', show: r => f2(r.len), num: true, csv: r => r.len.toFixed(3) },
+    { h: '립장SD', show: r => f2(r.lenSd), num: true, csv: r => r.lenSd.toFixed(3) },
+    { h: '립폭', csvh: '립폭MinFeret평균mm', show: r => f2(r.wid), num: true, csv: r => r.wid.toFixed(3) },
+    { h: '립폭SD', show: r => f2(r.widSd), num: true, csv: r => r.widSd.toFixed(3) },
+    { h: '장폭비', csvh: '장폭비평균', show: r => f2(r.ratio), num: true, csv: r => r.ratio.toFixed(3) },
+    { h: '장폭비SD', show: r => f2(r.ratioSd), num: true, csv: r => r.ratioSd.toFixed(3) },
+    { h: '면적', csvh: '면적평균mm2', show: r => f2(r.area), num: true, csv: r => r.area.toFixed(3) },
+    { h: '1cm 픽셀', csvh: '1cm픽셀', show: r => r.pxPerCm.toFixed(1), num: true, csv: r => r.pxPerCm.toFixed(1) },
+    { h: '메모', show: r => r.label || '' },
+    { h: '시각', csvh: '날짜시각', show: r => r.time, csv: r => r.date }
+  ], '저장한 립형이 여기에 쌓여요.');
+
+  const stepText = {
+    roi: '① 낟알이 있는 범위의 한쪽 모서리를 탭하세요. (범위가 필요 없으면 ② 배경으로 넘어가세요)',
+    roi2: '① 반대쪽 모서리를 탭하세요.',
+    bg: '② 낟알이 없는 바탕을 한 번 탭하세요.',
+    sq: '③ 1cm 색 사각형을 탭하세요. 여러 개를 탭하면 평균을 써요.',
+    two: '1cm 떨어진 두 곳(자 눈금 등)을 차례로 탭하세요.',
+    two2: '1cm 떨어진 두 번째 지점을 탭하세요.',
+    drop: '빼거나 다시 넣을 낟알을 탭하세요.',
+    add: '놓친 낟알을 탭하면 개수에 더해져요(크기는 재지 않아요). 더한 점을 다시 탭하면 지워져요.'
+  };
+  function setTool(t) {
+    tool = t; document.querySelectorAll('[data-qtool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.qtool === t)));
+    $('qstep').textContent = !V.data ? '사진을 고르면 순서를 안내할게요.' : stepText[t === 'roi' && roiPts.length === 1 ? 'roi2' : t === 'two' && twoPts.length === 1 ? 'two2' : t];
+  }
+  document.querySelectorAll('[data-qtool]').forEach(b => b.addEventListener('click', () => { roiPts = tool === 'roi' ? [] : roiPts; setTool(b.dataset.qtool); }));
+  const warn = t => { $('qwarn').hidden = !t; $('qwarn').textContent = t || ''; };
+  const rgbAt = (x, y, r) => { let s = [0, 0, 0], n = 0; const d = V.data.data;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const xx = Math.round(x) + dx, yy = Math.round(y) + dy;
+      if (xx < 0 || yy < 0 || xx >= V.W || yy >= V.H) continue; const j = (yy * V.W + xx) * 4; s[0] += d[j]; s[1] += d[j + 1]; s[2] += d[j + 2]; n++; }
+    return s.map(v => v / Math.max(1, n)); };
+
+  // 1 cm square: flood of similar colour around the tap; side = median run length across rows and
+  // columns (a strip of tape touching one side does not change the median much)
+  function measureSquare(p) {
+    const { W, H } = V, d = V.data.data, c = rgbAt(p.x, p.y, 3), R = Math.round(Math.max(W, H) * 0.12);
+    const xa = Math.max(0, Math.round(p.x) - R), xb = Math.min(W, Math.round(p.x) + R), ya = Math.max(0, Math.round(p.y) - R), yb = Math.min(H, Math.round(p.y) + R);
+    const w = xb - xa, h = yb - ya; let m = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = ((y + ya) * W + x + xa) * 4;
+      m[y * w + x] = (d[j] - c[0]) ** 2 + (d[j + 1] - c[1]) ** 2 + (d[j + 2] - c[2]) ** 2 < 1600 ? 1 : 0; }
+    m = open3(m, w, h);
+    const comp = labelComps(m, w, h, 4), id = comp.lab[(Math.round(p.y) - ya) * w + Math.round(p.x) - xa];
+    if (!id) return { err: '탭한 곳에서 사각형을 찾지 못했어요. 사각형 한가운데를 탭해 보세요.' };
+    if (comp.edge[id]) return { err: '사각형이 주변과 이어져서 크기를 잴 수 없어요. 다른 사각형을 탭하거나 "1cm 두 점"을 쓰세요.' };
+    const rows = new Map(), cols = new Map(); let bx0 = 1e9, bx1 = -1, by0 = 1e9, by1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (comp.lab[y * w + x] === id) {
+      rows.set(y, (rows.get(y) || 0) + 1); cols.set(x, (cols.get(x) || 0) + 1);
+      if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+    const med = mp => { const a = [...mp.values()].sort((u, v) => u - v); return a[a.length >> 1]; };
+    const sw = med(rows), sh = med(cols);
+    if (Math.max(sw, sh) / Math.min(sw, sh) > 1.2) return { err: '탭한 것이 정사각형으로 보이지 않아요. 다른 사각형을 탭하거나 "1cm 두 점"을 쓰세요.' };
+    return { side: (sw + sh) / 2, box: [bx0 + xa, by0 + ya, bx1 + xa + 1, by1 + ya + 1] };
+  }
+
+  function analyse() {
+    if (!V.data || !bg) return;
+    busy = true; $('qstatus').textContent = '낟알을 찾는 중이에요…';
+    setTimeout(() => {
+      try {
+        const r = roi || { x0: 0, y0: 0, x1: V.W, y1: V.H };
+        res = batchShape(V.data.data, V.W, V.H, 4, r, bg);
+        dropped = new Set(); addPts = [];
+        summarise();
+        if (res) res.before = (res.shown || res.grains).map(g => ({ x: g.cx, y: g.cy, kind: g.kind, count: g.count }));
+        if (!res) $('qstatus').textContent = '범위가 너무 작아요.'; else if (!$('qstatus').textContent.startsWith('앞 사진')) $('qstatus').textContent = '다 쟀어요. 잘못 잡힌 것은 "낟알 빼기"로 탭해서 빼세요.';
+      } catch (e) { $('qstatus').textContent = '계산 중 문제가 생겼어요. 범위나 배경을 다시 지정해 보세요.'; }
+      busy = false; draw();
+    }, 30);
+  }
+  // objects shown and measured: the found objects, with stuck groups replaced by their pieces when splitting is on
+  function objects(pxmm) {
+    if (!F.split) return res.grains;
+    const first = classifyGrains(res.grains.filter(g => !dropped.has(g.id)), pxmm, F);
+    res.pieces = res.pieces || {};
+    const out = [];
+    for (const g of res.grains) {
+      if (g.kind === 'stuck' && !dropped.has(g.id)) {
+        const key = g.id + ':' + g.count;
+        if (!(key in res.pieces)) res.pieces[key] = splitGroup(res, g, g.count);
+        if (res.pieces[key]) { out.push(...res.pieces[key]); continue; }
+      }
+      out.push(g);
+    }
+    return out;
+  }
+  function summarise() {
+    if (!res) return;
+    const pxmm = pxPerCm ? pxPerCm / 10 : null;
+    const all = objects(pxmm);
+    const live = all.filter(g => !dropped.has(g.id));
+    cls = classifyGrains(live, pxmm, F);
+    for (const g of all) if (dropped.has(g.id)) g.kind = 'dropped';
+    res.shown = all;
+    const nd = all.length - live.length, c = cls.n;
+    $('qreasons').textContent = '잰 낟알 ' + c.single + ' · 붙은 덩어리 ' + c.stuck + (c.stuck ? '(' + cls.stuck.reduce((x, g) => x + g.count, 0) + '립으로 셈)' : '') +
+      ' · 모양 이상 ' + c.shape + ' · 작은 조각 ' + c.small + ' · 크기 범위 밖 ' + c.size + ' · 범위 경계 ' + c.edge + ' · 직접 뺌 ' + nd;
+    const S = cls.singles;
+    $('qn').textContent = (cls.total + addPts.length) + '개' + (cls.stuck.length ? ' (붙은 덩어리 ' + cls.stuck.length + '개 포함)' : '') + (addPts.length ? ' (직접 더함 ' + addPts.length + ')' : '');
+    $('qns').textContent = S.length + '개';
+    if (pxmm && S.length) {
+      const [l, ls] = msd(S.map(g => g.feret / pxmm)), [w, ws] = msd(S.map(g => g.minFeret / pxmm)), [q, qs] = msd(S.map(g => g.feret / g.minFeret)), [a, as] = msd(S.map(g => g.area / pxmm / pxmm));
+      $('qlen').textContent = f2(l) + ' ± ' + f2(ls); $('qwid').textContent = f2(w) + ' ± ' + f2(ws);
+      $('qratio').textContent = f2(q) + ' ± ' + f2(qs); $('qarea').textContent = f2(a) + ' ± ' + f2(as);
+      res.stats = { n: cls.total + addPts.length, nm: S.length, len: l, lenSd: ls, wid: w, widSd: ws, ratio: q, ratioSd: qs, area: a, areaSd: as };
+    } else {
+      $('qlen').textContent = $('qwid').textContent = $('qarea').textContent = pxmm ? '–' : '1cm 지정 필요';
+      $('qratio').textContent = S.length ? (() => { const [q, qs] = msd(S.map(g => g.feret / g.minFeret)); return f2(q) + ' ± ' + f2(qs); })() : '–';
+      res.stats = null;
+    }
+    warn(cls.stuck.length > S.length * 0.2 ? '붙은 낟알이 많아요. 낟알을 더 떨어지게 펼쳐 찍으면 더 많이 잴 수 있어요.' : '');
+  }
+  function showScale() {
+    $('qscaleinfo').textContent = pxPerCm ? '1cm = ' + pxPerCm.toFixed(1) + ' 픽셀' + (squares.length > 1 ? ' (사각형 ' + squares.length + '개 평균: ' + squares.map(s => s.side.toFixed(1)).join(', ') + ')' : squares.length ? ' (사각형 1개)' : ' (두 점)') : '1cm: 지정 안 됨';
+  }
+
+  function draw() {
+    if (!V.data) return;
+    const c = V.ctx, u = V.unit();
+    c.putImageData(V.data, 0, 0);
+    if (roi) {
+      c.fillStyle = 'rgba(0,0,0,0.45)';
+      c.fillRect(0, 0, V.W, roi.y0); c.fillRect(0, roi.y1, V.W, V.H - roi.y1); c.fillRect(0, roi.y0, roi.x0, roi.y1 - roi.y0); c.fillRect(roi.x1, roi.y0, V.W - roi.x1, roi.y1 - roi.y0);
+      c.strokeStyle = '#ffffff'; c.lineWidth = u * 0.6; c.setLineDash([u * 3, u * 2]); c.strokeRect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0); c.setLineDash([]);
+    }
+    for (const p of roiPts) { c.fillStyle = '#ffffff'; c.beginPath(); c.arc(p.x, p.y, u * 1.5, 0, Math.PI * 2); c.fill(); }
+    if (res) for (const g of (res.shown || res.grains)) {
+      const col = { single: '#39ff14', stuck: '#ff9f1a', dropped: '#9e9e9e', edge: '#ff3b30', shape: '#d16bff', small: '#d16bff', size: '#d16bff' }[g.kind]; if (!col) continue;
+      c.strokeStyle = col; c.lineWidth = Math.max(1, u * 0.5);
+      if (g.kind === 'edge') c.setLineDash([u * 1.5, u * 1.5]);
+      c.beginPath(); g.hull.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.stroke();
+      c.setLineDash([]);
+      if (g.kind === 'stuck') { c.font = 'bold ' + Math.round(u * 5) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.lineWidth = u; c.strokeStyle = '#000'; c.strokeText(String(g.count), g.cx, g.cy); c.fillStyle = '#ff9f1a'; c.fillText(String(g.count), g.cx, g.cy); }
+    }
+    if (bgPt) { c.strokeStyle = '#ffffff'; c.lineWidth = u * 0.6; c.beginPath(); c.arc(bgPt.x, bgPt.y, u * 3, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = '#000'; c.beginPath(); c.arc(bgPt.x, bgPt.y, u * 3.6, 0, Math.PI * 2); c.stroke(); }
+    for (const a of addPts) { c.fillStyle = '#39ff14'; c.strokeStyle = '#ffd400'; c.lineWidth = Math.max(1.5, u * 0.6);
+      c.beginPath(); c.arc(a.x, a.y, u * 1.6, 0, Math.PI * 2); c.fill(); c.stroke(); }
+    for (const s of squares) { c.strokeStyle = '#ff2d55'; c.lineWidth = u * 0.6; c.strokeRect(s.box[0], s.box[1], s.box[2] - s.box[0], s.box[3] - s.box[1]); }
+    if (twoPts.length) { c.strokeStyle = '#ffd400'; c.fillStyle = '#ffd400'; c.lineWidth = u * 0.6;
+      c.beginPath(); twoPts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.stroke();
+      for (const p of twoPts) { c.beginPath(); c.arc(p.x, p.y, u, 0, Math.PI * 2); c.fill(); } }
+  }
+
+  function onPhoto(ev) {
+    const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
+    V.load(f, () => {
+      res = null; cls = null; dropped = new Set(); warn(''); roiPts = []; addPts = []; fileName = f.name;
+      // same photo size = same camera set-up: keep the region, the background spot and the 1 cm scale
+      const same = V.lastSize === V.W + 'x' + V.H;
+      V.lastSize = V.W + 'x' + V.H;
+      if (!same) { roi = null; bg = null; bgPt = null; squares = []; twoPts = []; pxPerCm = null; }
+      ['qn', 'qns', 'qlen', 'qwid', 'qratio', 'qarea'].forEach(k => $(k).textContent = '–');
+      if (!$('qlabel').value) $('qlabel').value = f.name.replace(/\.[^.]+$/, '').slice(0, 40);
+      showScale(); draw();
+      if (same && bgPt) {
+        bg = rgbAt(bgPt.x, bgPt.y, 4); setTool('drop'); analyse();
+        $('qstatus').textContent = '앞 사진과 같은 범위·배경 위치·1cm로 바로 쟀어요. 다르면 다시 지정하세요.';
+      } else { $('qstatus').textContent = '범위 → 배경 → 1cm 순서로 지정하세요.'; setTool('roi'); }
+    }, () => { $('qstatus').textContent = '이 사진 형식을 열 수 없어요. JPG나 PNG로 다시 골라 주세요.'; });
+  }
+  $('qphoto').addEventListener('change', onPhoto);
+  $('qgallery').addEventListener('change', onPhoto);
+  $('qroiclear').addEventListener('click', () => { roi = null; roiPts = []; if (bg) analyse(); draw(); setTool(tool); });
+  $('qscaleclear').addEventListener('click', () => { squares = []; twoPts = []; pxPerCm = null; showScale(); summarise(); draw(); setTool('sq'); });
+
+  V.view.addEventListener('click', ev => {
+    if (!V.data || busy) return;
+    const p = V.point(ev);
+    if (tool === 'roi') {
+      roiPts.push(p);
+      if (roiPts.length === 2) {
+        const [a, b] = roiPts; roi = { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) }; roiPts = [];
+        if (roi.x1 - roi.x0 < 20 || roi.y1 - roi.y0 < 20) { roi = null; warn('범위가 너무 작아요. 두 모서리를 멀리 떨어지게 탭하세요.'); }
+        else { warn(''); if (bg) analyse(); else setTool('bg'); }
+      }
+    } else if (tool === 'bg') {
+      bgPt = p; bg = rgbAt(p.x, p.y, 4); analyse(); setTool(pxPerCm ? 'drop' : 'sq');
+    } else if (tool === 'sq') {
+      const s = measureSquare(p);
+      if (s.err) warn(s.err); else { warn(''); twoPts = []; squares.push(s); pxPerCm = squares.reduce((x, y) => x + y.side, 0) / squares.length; showScale(); summarise(); }
+    } else if (tool === 'two') {
+      if (twoPts.length >= 2) twoPts = [];
+      twoPts.push(p);
+      if (twoPts.length === 2) { const d = Math.hypot(twoPts[1].x - twoPts[0].x, twoPts[1].y - twoPts[0].y); if (d > 5) { squares = []; pxPerCm = d; showScale(); summarise(); } }
+    } else if (tool === 'drop' && res) {
+      let best = null, bd = 1e18;
+      for (const g of (res.shown || res.grains)) { if (g.kind === 'edge') continue; const dd = (g.cx - p.x) ** 2 + (g.cy - p.y) ** 2; if (dd < bd) { bd = dd; best = g; } }
+      if (best && bd < (Math.max(best.feret, 20)) ** 2) { if (dropped.has(best.id)) dropped.delete(best.id); else dropped.add(best.id); summarise(); }
+    } else if (tool === 'add' && res) {
+      const hr = u0 => (u0 * 4) ** 2, uu = V.unit();
+      const i = addPts.findIndex(a => (a.x - p.x) ** 2 + (a.y - p.y) ** 2 < hr(uu));
+      if (i >= 0) addPts.splice(i, 1); else addPts.push(p);
+      summarise();
+    }
+    draw(); setTool(tool);
+  });
+
+  $('qgrains').addEventListener('click', () => {
+    if (!res || !cls) { log.msg('먼저 사진을 분석하세요.'); return; }
+    const pxmm = pxPerCm ? pxPerCm / 10 : null, kinds = { single: '잼', stuck: '붙음', dropped: '직접뺌', edge: '범위경계', shape: '모양이상', small: '작은조각', size: '크기범위밖' };
+    const rows = (res.shown || res.grains).filter(g => kinds[g.kind]).map((g, i) => [i + 1, kinds[g.kind] + (g.parent ? '(나눔)' : ''), g.count || '',
+      pxmm ? (g.feret / pxmm).toFixed(3) : '', pxmm ? (g.minFeret / pxmm).toFixed(3) : '', (g.feret / g.minFeret).toFixed(3),
+      pxmm ? (g.area / pxmm / pxmm).toFixed(3) : '', Math.round(g.cx), Math.round(g.cy)].join(','));
+    const id = ids.get(), head = '# 자원번호 ' + (id.acc || '') + ' 반복 ' + id.rep + ', 1cm=' + (pxPerCm ? pxPerCm.toFixed(1) + 'px' : '미지정');
+    const csv = [head, '번호,구분,개수,립장Feretmm,립폭MinFeretmm,장폭비,면적mm2,x,y'].concat(rows).join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(csv).then(() => log.msg('낟알 ' + rows.length + '개의 값을 복사했어요.'), () => log.msg('복사가 막혀 있어요.'));
+    else log.msg('복사가 막혀 있어요.');
+  });
+  $('qsave').addEventListener('click', () => {
+    if (!res || !res.stats) { log.msg(!res ? '먼저 사진을 분석하세요.' : '1cm를 지정해야 저장할 수 있어요.'); return; }
+    const id = ids.get(), d = new Date();
+    const ok = log.add(Object.assign({ acc: id.acc, rep: id.rep, pxPerCm, filter: Object.assign({}, F), label: $('qlabel').value.trim(), date: stamp(d),
+      time: d.toLocaleDateString('ko-KR', { month: '2-digit', day: '2-digit' }) + ' ' + d.toTimeString().slice(0, 5) }, res.stats));
+    const said = ok ? '저장했어요 (' + (id.acc || '자원번호 없음') + ' 반복 ' + id.rep + ').' : '저장이 막혀 있어 앱을 닫으면 기록이 사라져요.';
+    log.msg(said);
+    if (V.img) {
+      const k = V.img.naturalWidth / V.W, R1 = v => Math.round(v * k * 10) / 10, pxmm = pxPerCm / 10;
+      const fin = (res.shown || res.grains).map(g => {
+        const o = { x: R1(g.cx), y: R1(g.cy), src: 'auto', kind: g.kind, count: g.count || 0 };
+        if (g.kind === 'single') { o.feret_mm = +(g.feret / pxmm).toFixed(4); o.minferet_mm = +(g.minFeret / pxmm).toFixed(4); o.area_mm2 = +(g.area / pxmm / pxmm).toFixed(4); }
+        o.hull = g.hull.map(q => [R1(q[0]), R1(q[1])]);
+        return o; }).concat(addPts.map(a => ({ x: R1(a.x), y: R1(a.y), src: 'added', kind: 'added', count: 1 })));
+      keepTrain(V.img, {
+        tool: 'grain_shape_batch', source_file: fileName, acc: id.acc, rep: id.rep, date: stamp(d), memo: $('qlabel').value.trim(),
+        value: { count: res.stats.n, measured: res.stats.nm, length_mm: res.stats.len, width_mm: res.stats.wid, ratio: res.stats.ratio },
+        total: res.stats.n, definition: 'Feret / MinFeret; hull = convex hull of each object',
+        px_per_cm: pxPerCm * k, filter: Object.assign({}, F),
+        roi: roi ? { x0: R1(roi.x0), y0: R1(roi.y0), x1: R1(roi.x1), y1: R1(roi.y1) } : null,
+        background_point: bgPt ? { x: R1(bgPt.x), y: R1(bgPt.y) } : null,
+        n_edited: dropped.size + addPts.length,
+        before: { note: 'objects as first found and classified', points: (res.before || []).map(g => ({ x: R1(g.x), y: R1(g.y), kind: g.kind, count: g.count || 0 })) },
+        after: { points: fin }
+      }, log.msg, said);
+    }
+    ids.advance(); $('qlabel').value = '';
+  });
+  fShow();
+  for (const k in fIds) $(fIds[k]).addEventListener('change', () => {
+    const v = parseFloat($(fIds[k]).value); if (!isFinite(v)) { fShow(); return; }
+    F[k] = v; fSave(); if (res) { summarise(); draw(); }
+  });
+  $('qf-split').addEventListener('change', () => { F.split = $('qf-split').checked; fSave(); if (res) { summarise(); draw(); } });
+  $('qf-reset').addEventListener('click', () => { F = Object.assign({}, FDEF); fSave(); fShow(); if (res) { summarise(); draw(); } });
+  setTool('roi'); showScale();
+})();
+
+// ---- backup / restore ------------------------------------------------------------------------
+(function () {
+  const $ = id => document.getElementById(id);
+  const LOGS = ['rice-leaf-color-log', 'rice-grain-count-log', 'rice-seed-count-log', 'rice-shape-log', 'rice-batch-log', 'rice-angle-log'];
+  const OTHER = ['rice-leaf-color-base'];
+  const msg = t => { $('bkmsg').textContent = t; };
+  $('bksave').addEventListener('click', () => {
+    const data = {}; let n = 0;
+    for (const k of LOGS.concat(OTHER)) { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); if (v != null) { data[k] = v; if (Array.isArray(v)) n += v.length; } } catch (e) {} }
+    const d = new Date(), body = JSON.stringify({ app: 'PGBL phenotyping', version: 1, exported: stamp(d), data }, null, 1);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
+    a.download = 'PGBL_백업_' + stamp(d).replace(/[-: ]/g, '').slice(0, 12) + '.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    msg('기록 ' + n + '개를 백업 파일로 저장했어요. 파일을 안전한 곳(PC, 드라이브 등)에 옮겨 두세요.');
+  });
+  $('bkload').addEventListener('change', async ev => {
+    const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
+    let obj; try { obj = JSON.parse(await f.text()); } catch (e) { msg('백업 파일을 읽을 수 없어요.'); return; }
+    if (!obj || obj.app !== 'PGBL phenotyping' || typeof obj.data !== 'object') { msg('이 앱에서 만든 백업 파일이 아니에요.'); return; }
+    let added = 0;
+    for (const k of LOGS) {
+      const inc = obj.data[k]; if (!Array.isArray(inc)) continue;
+      let cur; try { cur = JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { cur = []; }
+      const seen = new Set(cur.map(r => JSON.stringify(r)));
+      for (const r of inc) { const s = JSON.stringify(r); if (!seen.has(s)) { cur.push(r); seen.add(s); added++; } }
+      cur.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      try { localStorage.setItem(k, JSON.stringify(cur)); } catch (e) { msg('저장 공간이 부족해서 불러오지 못했어요.'); return; }
+    }
+    for (const k of OTHER) if (obj.data[k] != null && !localStorage.getItem(k)) { try { localStorage.setItem(k, JSON.stringify(obj.data[k])); } catch (e) {} }
+    msg('기록 ' + added + '개를 합쳤어요. 화면을 새로 고칠게요.');
+    setTimeout(() => location.reload(), 1200);
+  });
+})();
+
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => reg.update()).catch(() => {});
+  });
+  // when a new version takes over, reload once so its files are used right away
+  let reloaded = false, hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) { hadController = true; return; }
+    if (reloaded) return; reloaded = true; location.reload();
+  });
+}
+</script>
+</body>
+</html>
