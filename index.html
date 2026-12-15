@@ -245,7 +245,7 @@ body.has-act { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 200px); }
     </div>
     <p class="hint" id="trainmsg" aria-live="polite"></p>
   </section>
-  <p class="ver">베타 테스트 버전 0.14 (2026-12-10) · 자동 측정은 시험 단계라, 중요한 값은 확대해서 확인한 뒤 저장하세요.</p>
+  <p class="ver">베타 테스트 버전 0.15 (2026-12-15) · 자동 측정은 시험 단계라, 중요한 값은 확대해서 확인한 뒤 저장하세요.</p>
   </section>
 
 
@@ -392,6 +392,23 @@ body.has-act { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 200px); }
         <div class="ends"><span>적게 셈</span><span>많이 셈</span></div>
       </div>
       <p class="hint" id="gsenshint">나누기 정도를 바꾸면 자동으로 다시 세고, 탭으로 고친 내용은 초기화돼요.</p>
+    </section>
+
+    <section class="card" id="gplencard">
+      <h2>수장 <span class="soon">시험 기능</span></h2>
+      <div>
+        <div class="biglabel">수장</div>
+        <div class="big" id="gplen">–</div>
+      </div>
+      <p class="hint" id="gplendetail">사진을 고르면 자동으로 재요.</p>
+      <div class="row">
+        <button type="button" id="gplenneck">이삭목 직접 찍기</button>
+        <button type="button" id="gplentip">끝 직접 찍기</button>
+        <button type="button" id="gplenscale">1cm 직접 지정</button>
+        <button type="button" id="gplenauto">자동으로 되돌리기</button>
+      </div>
+      <label class="check"><input type="checkbox" id="gplenshow" checked> 사진에 수장 선 보기</label>
+      <p class="hint">이삭목은 판에 그은 기준선과 주축이 만나는 점, 끝은 주축 맨 위 립의 끝(까락 제외)이에요. 그 사이를 이삭을 따라 잰 길이예요. 1 cm는 흰 사각형의 세로 길이로 맞추고, 사각형이 안 보이면 마지막으로 찾은 값을 써요. 실측과 비교하는 중이라 값은 참고용이에요.</p>
     </section>
 
 
@@ -811,7 +828,7 @@ body.has-act { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 200px); }
 <script>
 // ---- 0.12 training data: photo + final points kept on this phone (IndexedDB), sent only as a zip the user shares ----
 window.TrainStore = (function () {
-  const DB = 'pgbl-train', OS = 'items', ON = 'rice-train-on', VER = '0.14';
+  const DB = 'pgbl-train', OS = 'items', ON = 'rice-train-on', VER = '0.15';
   let dbp = null;
   function db() {
     if (!dbp) dbp = new Promise((res, rej) => {
@@ -1964,7 +1981,7 @@ function makeCounter(pre, fixedMode) {
 
   function draw(keepShapes) {
     if (!photo) return;
-    if (!keepShapes) scheduleShapes();
+    if (!keepShapes) { scheduleShapes(); schedulePlen(); }
     if ($('gmask').checked && prep) {
       const out = ctx.createImageData(W, H), o = out.data, d = photo.data, m = prep.mask;
       for (let i = 0, j = 0; i < m.length; i++, j += 4) {
@@ -2042,6 +2059,16 @@ function makeCounter(pre, fixedMode) {
       ctx.beginPath(); scalePts.forEach((p, i) => i ? ctx.lineTo(p.x - ox, p.y - oy) : ctx.moveTo(p.x - ox, p.y - oy)); ctx.stroke();
       for (const p of scalePts) { ctx.beginPath(); ctx.arc(p.x - ox, p.y - oy, r * 0.9, 0, Math.PI * 2); ctx.fill(); }
     }
+    if (hasPlen && $('gplenshow').checked && plenRes) {
+      const R = plenRes; ctx.save(); ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#000'; ctx.lineWidth = Math.max(3, r * 0.9); ctx.beginPath();
+      R.route.forEach((q, i) => i ? ctx.lineTo(q.x - ox, q.y - oy) : ctx.moveTo(q.x - ox, q.y - oy)); ctx.stroke();
+      ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = Math.max(2, r * 0.5); ctx.stroke();
+      for (const [q, col] of [[R.neck, '#00e676'], [R.tip, '#ff40ff']]) { ctx.fillStyle = col; ctx.strokeStyle = '#000'; ctx.lineWidth = Math.max(1.5, r * 0.3);
+        ctx.beginPath(); ctx.arc(q.x - ox, q.y - oy, r * 1.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+      ctx.restore();
+    }
+    if (hasPlen && plenScalePts.length) { ctx.fillStyle = '#ffd400'; for (const q of plenScalePts) { ctx.beginPath(); ctx.arc(q.x - ox, q.y - oy, r * 0.9, 0, Math.PI * 2); ctx.fill(); } }
     const c = counts();
     $('gcount').textContent = c.total.toLocaleString();
     const kc = { filled: 0, sterile: 0, unsure: 0 }; liveDots().forEach(p => { if (p.cls) kc[p.cls]++; });
@@ -2072,6 +2099,224 @@ function makeCounter(pre, fixedMode) {
   }
 
 
+
+  // ---- panicle length (수장), trial 0.15 --------------------------------------------------
+  // neck  : the line drawn on the board (the user places the panicle neck on it) where it meets the axis
+  // tip   : end of the apex grain = live dot farthest along the stem direction, penalising sideways offset
+  // length: shortest path through plant pixels from neck to tip (A*), sampled every ~12 full-res px
+  // scale : white box, vertical side = 1 cm; else the last value found (same camera height)
+  const hasPlen = !!$('gplencard');
+  const PXCM_KEY = 'rice-panicle-pxcm-orig';
+  let PL = null, plenRes = null, plenTimer = 0, plenMode = null, plenScalePts = [], plenKey = '';
+  let plenManual = { neck: null, tip: null, pxcm: null };
+
+  function plF() { return Math.max(W, H) / 2576; }           // thresholds were tuned on 2576 px photos
+  function bgMedian(src, rad, clip) {                       // board level: block mean, median filter, bilinear up
+    const bs = Math.max(4, Math.round(8 * plF())), sw = Math.ceil(W / bs), sh = Math.ceil(H / bs);
+    const sm = new Uint8Array(sw * sh);
+    for (let by = 0; by < sh; by++) for (let bx = 0; bx < sw; bx++) {
+      let s = 0, n = 0;
+      for (let y = by * bs; y < Math.min(H, by * bs + bs); y++) for (let x = bx * bs; x < Math.min(W, bx * bs + bs); x++) { s += src[y * W + x]; n++; }
+      const v = s / n; sm[by * sw + bx] = clip ? Math.max(0, Math.min(255, Math.round(v))) : Math.round(v);
+    }
+    const md = new Uint8Array(sw * sh), h = new Uint32Array(256);
+    for (let y = 0; y < sh; y++) {
+      h.fill(0); let cnt = 0;
+      const y0 = Math.max(0, y - rad), y1 = Math.min(sh - 1, y + rad);
+      const addCol = (x, d) => { if (x < 0 || x >= sw) return; for (let yy = y0; yy <= y1; yy++) { h[sm[yy * sw + x]] += d; cnt += d; } };
+      for (let x = -rad; x <= rad; x++) addCol(x, 1);
+      for (let x = 0; x < sw; x++) {
+        if (x > 0) { addCol(x - rad - 1, -1); addCol(x + rad, 1); }
+        let acc = 0, half = cnt >> 1, v = 0; for (; v < 256; v++) { acc += h[v]; if (acc > half) break; }
+        md[y * sw + x] = v;
+      }
+    }
+    const out = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) {
+      const fy = Math.min(sh - 1, Math.max(0, (y + 0.5) / bs - 0.5)), ya = fy | 0, yb = Math.min(sh - 1, ya + 1), ty = fy - ya;
+      for (let x = 0; x < W; x++) {
+        const fx = Math.min(sw - 1, Math.max(0, (x + 0.5) / bs - 0.5)), xa = fx | 0, xb = Math.min(sw - 1, xa + 1), tx = fx - xa;
+        out[y * W + x] = (md[ya * sw + xa] * (1 - tx) + md[ya * sw + xb] * tx) * (1 - ty) + (md[yb * sw + xa] * (1 - tx) + md[yb * sw + xb] * tx) * ty;
+      }
+    }
+    return out;
+  }
+  function boxCnt(m, rad) {                                 // square-window count of a 0/1 mask
+    const I = new Uint32Array((W + 1) * (H + 1));
+    for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += m[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; } }
+    return (x, y) => { const x0 = Math.max(0, x - rad), x1 = Math.min(W, x + rad + 1), y0 = Math.max(0, y - rad), y1 = Math.min(H, y + rad + 1);
+      return [I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0], (x1 - x0) * (y1 - y0)]; };
+  }
+  function findScale(d) {                                   // white box: bright, neutral, box-shaped, lower half
+    const f = plF(), m = new Uint8Array(W * H);
+    for (let i = 0, j = 0; i < m.length; i++, j += 4) { const r = d[j], g = d[j + 1], b = d[j + 2]; m[i] = r > 150 && g > 150 && b > 170 && (b - r) < 70 ? 1 : 0; }
+    const seen = new Uint8Array(W * H), st = []; let best = null;
+    for (let s0 = (H >> 1) * W; s0 < m.length; s0++) {
+      if (!m[s0] || seen[s0]) continue;
+      let x0 = W, y0 = H, x1 = 0, y1 = 0, a = 0; st.length = 0; st.push(s0); seen[s0] = 1;
+      while (st.length) { const i = st.pop(), x = i % W, y = (i / W) | 0; a++;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (const n of [i - 1, i + 1, i - W, i + W]) if (n >= 0 && n < m.length && m[n] && !seen[n] && Math.abs((n % W) - x) <= 1) { seen[n] = 1; st.push(n); } }
+      const w = x1 - x0 + 1, h = y1 - y0 + 1, fill = a / (w * h);
+      if (a > 800 * f * f && a < 8000 * f * f && w / h > 0.45 && w / h < 2.2 && fill > 0.7 && y0 > 0.5 * H && y1 < 0.93 * H)
+        if (!best || fill > best.fill) best = { x: x0, y: y0, w, h, fill };
+    }
+    return best;
+  }
+  function plenBase() {                                     // per photo: neck, stem direction, plant mask, scale
+    PL = null;
+    if (!hasPlen || !prep || !split || !split.path || split.path.length < 20) return;
+    const f = plF(), d = photo.data, N = W * H, path = split.path;
+    const G = new Float32Array(N), V = new Float32Array(N), Hh = new Float32Array(N), S = new Float32Array(N), BR = new Float32Array(N);
+    for (let i = 0, j = 0; i < N; i++, j += 4) {
+      const r = d[j], g = d[j + 1], b = d[j + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), c = mx - mn;
+      G[i] = g; V[i] = mx; S[i] = mx ? 255 * c / mx : 0; BR[i] = b - r;
+      let hh = 0; if (c) hh = mx === r ? 60 * (((g - b) / c) % 6) : mx === g ? 60 * ((b - r) / c + 2) : 60 * ((r - g) / c + 4);
+      if (hh < 0) hh += 360; Hh[i] = hh / 2;                 // OpenCV-style hue 0..180
+    }
+    const bgG = bgMedian(G, 7, false), bgV = bgMedian(V, 7, false), bgBR = bgMedian(BR, 15, true);
+    const plant = new Uint8Array(N); for (let i = 0; i < N; i++) plant[i] = (bgBR[i] - BR[i]) > 35 ? 1 : 0;
+    // neck line candidates: purple stroke, or a darker navy/grey stroke; not near grains, not on the board edge
+    const gr = boxCnt(prep.mask, Math.round(12 * f)), bd = boxCnt(prep.board || new Uint8Array(N).fill(1), Math.round(20 * f));
+    const cand = new Uint8Array(N);
+    const x0 = path[0].x, y0 = path[0].y, ya = Math.max(0, Math.round(y0 - 600 * f)), yb = Math.max(ya + 1, Math.round(y0 - 25 * f));
+    const xa = Math.max(0, Math.round(x0 - 500 * f)), xb = Math.min(W, Math.round(x0 + 500 * f));
+    for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) {
+      const i = y * W + x, dG = bgG[i] - G[i], dV = bgV[i] - V[i], hue = Hh[i] >= 100 && Hh[i] <= 140;
+      const purple = dG > 15 && Hh[i] >= 117 && Hh[i] <= 135 && S[i] > 150;
+      const dark = (dV > 20 && hue) || (dV > 10 && dG > 10 && hue && S[i] > 200);
+      if (!(purple || dark)) continue;
+      if (gr(x, y)[0] > 0) continue;
+      const bb = bd(x, y); if (bb[0] < bb[1]) continue;
+      cand[i] = 1;
+    }
+    const runL = Math.max(10, Math.round(41 * f));        // keep horizontal runs only
+    for (let y = ya; y < yb; y++) { let s = -1;
+      for (let x = xa; x <= xb; x++) { const on = x < xb && cand[y * W + x];
+        if (on && s < 0) s = x; else if (!on && s >= 0) { if (x - s < runL) for (let k = s; k < x; k++) cand[y * W + k] = 0; s = -1; } } }
+    const cx = Math.round(x0), gap = Math.round(15 * f), nr = yb - ya, Lr = new Float32Array(nr), Rr = new Float32Array(nr);
+    for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) if (cand[y * W + x]) { if (x < cx - gap) Lr[y - ya]++; else if (x > cx + gap) Rr[y - ya]++; }
+    const bl = Math.max(1, Math.round(3 * f)); let bestR = -1, bestS = 0;
+    for (let r = 0; r < nr; r++) { let l = 0, rr = 0; for (let k = Math.max(0, r - bl); k <= Math.min(nr - 1, r + bl); k++) { l += Lr[k]; rr += Rr[k]; }
+      const sc = (l + rr) * (Math.min(l, rr) >= 3 ? 1 : 0.5); if (sc > bestS) { bestS = sc; bestR = r; } }
+    let neckI = -1;
+    if (bestR >= 0) {
+      const band = Math.round(10 * f); let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+      for (let y = Math.max(ya, ya + bestR - band); y <= Math.min(yb - 1, ya + bestR + band); y++) for (let x = xa; x < xb; x++)
+        if (cand[y * W + x]) { n++; sx += x; sy += y; sxx += x * x; sxy += x * y; }
+      if (n >= Math.max(20, 40 * f * f)) {
+        const den = n * sxx - sx * sx, a = den ? (n * sxy - sx * sy) / den : 0, b = (sy - a * sx) / n;
+        let bd2 = Infinity; path.forEach((p, k) => { const e = Math.abs(a * p.x + b - p.y); if (e < bd2) { bd2 = e; neckI = k; } });
+      }
+    }
+    // scale
+    const k = lastImg ? lastImg.naturalWidth / W : 1, sq = findScale(d);
+    // camera height is fixed, so use the median of the last 30 white-box readings (one reading is +-1 px noisy)
+    let hist = []; try { hist = JSON.parse(localStorage.getItem(PXCM_KEY) || '[]'); if (!Array.isArray(hist)) hist = []; } catch (e) { hist = []; }
+    if (sq) { hist.push(sq.h * k); hist = hist.slice(-30); try { localStorage.setItem(PXCM_KEY, JSON.stringify(hist)); } catch (e) {} }
+    let pxcm = null, pxSrc = '';
+    if (hist.length) {
+      const sorted = hist.slice().sort((a, b) => a - b), med = sorted[sorted.length >> 1];
+      pxcm = med / k;
+      pxSrc = (sq ? '흰 사각형' : '이 사진엔 흰 사각형이 안 보여 이전 값') + ' (최근 ' + hist.length + '장 중앙값, 1 cm = ' + pxcm.toFixed(1) + ' 픽셀)';
+    }
+    PL = { plant, neckI, path, pxcm, pxSrc, sq };
+  }
+  function stemDir(neck, neckI) {
+    const f = plF(), path = PL.path; let acc = 0, j = neckI;
+    if (neckI >= 0) { while (j + 1 < path.length && acc < 250 * f) { acc += Math.hypot(path[j + 1].x - path[j].x, path[j + 1].y - path[j].y); j++; } }
+    let ux, uy;
+    if (neckI >= 0 && j > neckI) { ux = path[j].x - neck.x; uy = path[j].y - neck.y; } else { ux = 0; uy = -1; }
+    const L = Math.hypot(ux, uy) || 1; return { x: ux / L, y: uy / L };
+  }
+  function plenCompute() {
+    plenRes = null;
+    if (!PL) return;
+    const f = plF(), neck = plenManual.neck || (PL.neckI >= 0 ? PL.path[PL.neckI] : null);
+    if (!neck) return;
+    const u = stemDir(neck, plenManual.neck ? -1 : PL.neckI), n = { x: -u.y, y: u.x };
+    let tip = plenManual.tip, apex = null;
+    if (!tip) {
+      let best = -Infinity;
+      for (const p of liveDots()) {
+        const xi = Math.round(p.x), yi = Math.round(p.y); if (xi < 0 || yi < 0 || xi >= W || yi >= H) continue;
+        let on = false; for (let dy = -3; dy <= 3 && !on; dy++) for (let dx = -3; dx <= 3; dx++) { const q = (yi + dy) * W + xi + dx; if (q >= 0 && q < W * H && PL.plant[q]) { on = true; break; } }
+        if (!on) continue;
+        const vx = p.x - neck.x, vy = p.y - neck.y, sc = (vx * u.x + vy * u.y) - Math.abs(vx * n.x + vy * n.y);
+        if (sc > best) { best = sc; apex = p; }
+      }
+      if (!apex) return;
+      tip = { x: apex.x, y: apex.y }; let miss = 0;               // walk to the grain's end along the stem direction
+      for (let s = 1; s <= 60 * f; s++) { const x = Math.round(apex.x + u.x * s), y = Math.round(apex.y + u.y * s);
+        if (x < 0 || y < 0 || x >= W || y >= H) break;
+        if (prep.mask[y * W + x]) { tip = { x, y }; miss = 0; } else if (++miss > 2) break; }
+    }
+    // A* through plant pixels (dilated 2 px); off-plant steps cost 40x
+    const span = Math.hypot(tip.x - neck.x, tip.y - neck.y), M = Math.round(0.3 * span + 50 * f);
+    const bx0 = Math.max(0, Math.floor(Math.min(neck.x, tip.x) - M)), bx1 = Math.min(W - 1, Math.ceil(Math.max(neck.x, tip.x) + M));
+    const by0 = Math.max(0, Math.floor(Math.min(neck.y, tip.y) - M)), by1 = Math.min(H - 1, Math.ceil(Math.max(neck.y, tip.y) + M));
+    const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1, NN = bw * bh, pc = boxCnt(PL.plant, 2);
+    const cost = new Float32Array(NN);
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) cost[y * bw + x] = pc(x + bx0, y + by0)[0] > 0 ? 1 : 40;
+    const gS = new Float32Array(NN).fill(Infinity), prev = new Int32Array(NN).fill(-1), done = new Uint8Array(NN);
+    const sI = (Math.round(neck.y) - by0) * bw + (Math.round(neck.x) - bx0), tX = Math.round(tip.x) - bx0, tY = Math.round(tip.y) - by0, tI = tY * bw + tX;
+    const hk = [], hv = [];                                      // binary heap of (f, node)
+    const push = (k, v) => { hk.push(k); hv.push(v); let i = hk.length - 1; while (i) { const pp = (i - 1) >> 1; if (hk[pp] <= hk[i]) break; [hk[pp], hk[i]] = [hk[i], hk[pp]]; [hv[pp], hv[i]] = [hv[i], hv[pp]]; i = pp; } };
+    const pop = () => { const v = hv[0], lk = hk.pop(), lv = hv.pop(); if (hk.length) { hk[0] = lk; hv[0] = lv; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i;
+      if (l < hk.length && hk[l] < hk[m]) m = l; if (r < hk.length && hk[r] < hk[m]) m = r; if (m === i) break; [hk[m], hk[i]] = [hk[i], hk[m]]; [hv[m], hv[i]] = [hv[i], hv[m]]; i = m; } } return v; };
+    const hcost = i => Math.hypot((i % bw) - tX, ((i / bw) | 0) - tY);
+    gS[sI] = 0; push(hcost(sI), sI);
+    const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1], DW = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
+    while (hk.length) {
+      const i = pop(); if (done[i]) continue; done[i] = 1; if (i === tI) break;
+      const x = i % bw, y = (i / bw) | 0;
+      for (let k = 0; k < 8; k++) { const nx = x + DX[k], ny = y + DY[k]; if (nx < 0 || ny < 0 || nx >= bw || ny >= bh) continue;
+        const j = ny * bw + nx; if (done[j]) continue;
+        const g2 = gS[i] + DW[k] * 0.5 * (cost[i] + cost[j]);
+        if (g2 < gS[j]) { gS[j] = g2; prev[j] = i; push(g2 + hcost(j), j); } }
+    }
+    if (prev[tI] < 0 && tI !== sI) return;
+    const route = []; for (let i = tI; i >= 0; i = prev[i]) { route.push({ x: (i % bw) + bx0, y: ((i / bw) | 0) + by0 }); if (i === sI) break; }
+    route.reverse();
+    const step = Math.max(2, Math.round(12 * f)); let L = 0, last = route[0];
+    for (let i = step; i < route.length; i += step) { L += Math.hypot(route[i].x - last.x, route[i].y - last.y); last = route[i]; }
+    L += Math.hypot(route[route.length - 1].x - last.x, route[route.length - 1].y - last.y);
+    const pxcm = plenManual.pxcm || PL.pxcm;
+    plenRes = { neck, tip, route, px: L, pxcm, cm: pxcm ? L / pxcm : null,
+      neckSrc: plenManual.neck ? 'manual' : 'line', tipSrc: plenManual.tip ? 'manual' : 'apex', scaleSrc: plenManual.pxcm ? 'manual' : (PL.sq ? 'box' : (PL.pxcm ? 'saved' : 'none')) };
+  }
+  function showPlen() {
+    if (!hasPlen) return;
+    const r = plenRes;
+    $('gplen').textContent = r ? (r.cm != null ? r.cm.toFixed(1) + ' cm' : Math.round(r.px) + ' px') : '–';
+    let t;
+    if (plenMode === 'neck') t = '이삭목(이삭이 시작하는 마디)을 탭하세요.';
+    else if (plenMode === 'tip') t = '주축 맨 위 립의 끝을 탭하세요.';
+    else if (plenMode === 'scale') t = plenScalePts.length ? '이제 1 cm 떨어진 두 번째 지점을 탭하세요.' : '1 cm 길이의 한쪽 끝을 탭하세요 (흰 사각형의 위 모서리 등).';
+    else if (!photo) t = '사진을 고르면 자동으로 재요.';
+    else if (!PL) t = '주축을 찾지 못해 수장을 잴 수 없어요.';
+    else if (!r) t = (PL.neckI < 0 && !plenManual.neck) ? '판에 그은 이삭목 기준선을 찾지 못했어요. "이삭목 직접 찍기"로 지정해 주세요.' : '수장을 재지 못했어요. 이삭목이나 끝을 직접 찍어 보세요.';
+    else t = '이삭목: ' + (r.neckSrc === 'manual' ? '직접 찍음' : '기준선') + ' · 끝: ' + (r.tipSrc === 'manual' ? '직접 찍음' : '맨 위 립') +
+      ' · 1 cm: ' + (r.scaleSrc === 'manual' ? '직접 지정 (' + r.pxcm.toFixed(1) + ' 픽셀)' : r.scaleSrc === 'none' ? '모름 → 픽셀로 표시' : PL.pxSrc);
+    $('gplendetail').textContent = t;
+    ['neck', 'tip', 'scale'].forEach(m => $('gplen' + m).setAttribute('aria-pressed', String(plenMode === m)));
+  }
+  function schedulePlen(force) {
+    if (!hasPlen || !PL) { showPlen(); return; }
+    // only the apex dot matters for the automatic tip; skip work when nothing relevant changed
+    const key = force ? '' : JSON.stringify([plenManual, liveDots().length]);
+    if (!force && key === plenKey) return;
+    plenKey = key; clearTimeout(plenTimer);
+    plenTimer = setTimeout(() => { plenCompute(); showPlen(); draw(true); }, 250);
+  }
+  if (hasPlen) {
+    const setPM = m => { plenMode = plenMode === m ? null : m; plenScalePts = []; showPlen(); };
+    $('gplenneck').addEventListener('click', () => setPM('neck'));
+    $('gplentip').addEventListener('click', () => setPM('tip'));
+    $('gplenscale').addEventListener('click', () => setPM('scale'));
+    $('gplenauto').addEventListener('click', () => { plenManual = { neck: null, tip: null, pxcm: null }; plenMode = null; plenScalePts = []; schedulePlen(true); });
+    $('gplenshow').addEventListener('change', () => draw(true));
+  }
 
   // ---- grain length / width -------------------------------------------------------------
   // Each live dot gets the patch of grain pixels around it (watershed on the smoothed distance
@@ -2175,6 +2420,7 @@ function makeCounter(pre, fixedMode) {
         prep = grainPrep(photo.data, W, H, 4);
         split = branchSplit(prep, null);
         lines = []; drawing = [];
+        try { plenBase(); } catch (e) { PL = null; }
         }
         // show only the panicle: bounding box of grain pixels plus a margin
         let x0 = W, y0 = H, x1 = -1, y1 = -1;
@@ -2186,7 +2432,12 @@ function makeCounter(pre, fixedMode) {
           ox = Math.max(0, x0 - pad); oy = Math.max(0, y0 - pad);
           view.width = Math.min(W, x1 + pad + 1) - ox; view.height = Math.min(H, y1 + pad + 1) - oy;
         } else { ox = oy = 0; view.width = W; view.height = H; }
+        if (PL && PL.neckI >= 0) {                       // keep the neck line in view
+          const ny = PL.path[PL.neckI].y, pad = Math.round(0.03 * H);
+          if (ny + pad > oy + view.height) view.height = Math.min(H, ny + pad) - oy;
+        }
         if (gmode === 'loose') draw(); else recount();
+        schedulePlen(true);
         $('gstatus').textContent = prep.area
           ? '다 셌어요. 확대해서 빠지거나 잘못 찍힌 점을 탭으로 고치세요.'
           : (gmode === 'loose' ? '종자로 보이는 부분을 찾지 못했어요. 종자가 바탕과 색이 구분되는지 확인해 주세요.' : '낟알로 보이는 부분을 찾지 못했어요. 파란 바탕이나 검은 바탕 위에서 찍은 사진인지 확인해 주세요.');
@@ -2210,6 +2461,7 @@ function makeCounter(pre, fixedMode) {
       photo = wctx.getImageData(0, 0, W, H);
       prep = null; split = null; auto = []; added = []; history = []; ox = oy = 0;
       scaleMode = false; scalePts = []; pxPerCm = null; sMap = null; shapes = []; showShapes();
+      PL = null; plenRes = null; plenMode = null; plenScalePts = []; plenKey = ''; plenManual = { neck: null, tip: null, pxcm: null };
       view.width = W; view.height = H; ctx.putImageData(photo, 0, 0);
       if (!$('glabel').value) $('glabel').value = lastName.replace(/\.[^.]+$/, '').slice(0, 40);
       analyse();
@@ -2236,6 +2488,15 @@ function makeCounter(pre, fixedMode) {
         pxPerCm = d; scaleMode = false; scheduleShapes();
       }
       showShapes(); draw(true); return;
+    }
+    if (hasPlen && plenMode) {
+      if (plenMode === 'scale') {
+        plenScalePts.push({ x, y });
+        if (plenScalePts.length === 2) { const d = Math.hypot(plenScalePts[1].x - plenScalePts[0].x, plenScalePts[1].y - plenScalePts[0].y);
+          if (d < 5) { plenScalePts = [plenScalePts[0]]; draw(true); return; }
+          plenManual.pxcm = d; plenScalePts = []; plenMode = null; }
+      } else { plenManual[plenMode] = { x, y }; plenMode = null; }
+      schedulePlen(true); showPlen(); draw(true); return;
     }
     if (bmode === 'manual' && tapMode === 'line') {
       drawing.push({ x, y }); history.push({ t: 'pt' }); draw(); return;
@@ -2361,12 +2622,12 @@ function makeCounter(pre, fixedMode) {
           '</td><td class="num">+' + r.add + ' −' + r.off + '</td><td></td><td class="num">' + r.time +
           '</td><td><button type="button" data-gdel="' + i + '" aria-label="이 기록 지우기">지우기</button></td></tr>').join('') + '</tbody></table>';
     } else
-    box.innerHTML = '<table><thead><tr><th>자원번호</th><th>반복</th><th>립수</th><th>지경 수</th><th>지경별 (아래부터)</th><th>메모</th><th>시각</th><th></th></tr></thead><tbody>' +
-      log.map((r, i) => '<tr><td></td><td class="num">' + (r.rep || '') + '</td><td class="num">' + r.total + '</td><td class="num">' + ((r.branches || []).length || '–') +
+    box.innerHTML = '<table><thead><tr><th>자원번호</th><th>반복</th><th>립수</th><th>수장</th><th>지경 수</th><th>지경별 (아래부터)</th><th>메모</th><th>시각</th><th></th></tr></thead><tbody>' +
+      log.map((r, i) => '<tr><td></td><td class="num">' + (r.rep || '') + '</td><td class="num">' + r.total + '</td><td class="num">' + (r.plen != null ? r.plen.toFixed(1) : '–') + '</td><td class="num">' + ((r.branches || []).length || '–') +
         '</td><td class="num">' + (r.branches || []).join(' ') + '</td><td></td><td class="num">' + r.time +
         '</td><td><button type="button" data-gdel="' + i + '" aria-label="이 기록 지우기">지우기</button></td></tr>').join('') +
       '</tbody></table>';
-    box.querySelectorAll('tbody tr').forEach((tr, i) => { tr.children[0].textContent = log[i].acc || ''; tr.children[gmode === 'loose' ? 5 : 5].textContent = log[i].label || ''; });
+    box.querySelectorAll('tbody tr').forEach((tr, i) => { tr.children[0].textContent = log[i].acc || ''; tr.children[gmode === 'loose' ? 5 : 6].textContent = log[i].label || ''; });
     box.querySelectorAll('[data-gdel]').forEach(b => b.addEventListener('click', () => { log.splice(+b.dataset.gdel, 1); saveLog(); drawLog(); }));
   }
 
@@ -2375,6 +2636,7 @@ function makeCounter(pre, fixedMode) {
     const c = counts(), d = new Date(), A = assign(), per = branchTable(A), id = ids.get();
     log.unshift({ acc: id.acc, rep: id.rep, date: stamp(d),  label: $('glabel').value.trim(), total: c.total, auto: c.auto, add: c.add, off: c.off,
       sens: +$('gsens').value, bmode: gmode === 'loose' ? 'loose' : bmode, branches: per.slice(1), unassigned: per[0],
+      plen: gmode !== 'loose' && plenRes && plenRes.cm != null ? Math.round(plenRes.cm * 10) / 10 : null,
       time: d.toLocaleDateString('ko-KR', { month: '2-digit', day: '2-digit' }) + ' ' + d.toTimeString().slice(0, 5) });
     msg(saveLog() ? '저장했어요 (' + (id.acc || '자원번호 없음') + ' 반복 ' + id.rep + '). 기록은 이 기기에만 남아요.' : '저장이 막혀 있어 앱을 닫으면 기록이 사라져요.');
     if (lastImg) {
@@ -2388,6 +2650,9 @@ function makeCounter(pre, fixedMode) {
         total: c.total, auto_count: c.auto, added_count: c.add, removed_count: c.off, n_edited: c.add + c.off, sensitivity: +$('gsens').value,
         class_counts: kc,
         branch_mode: gmode === 'loose' ? null : bmode, branches: gmode === 'loose' ? null : per.slice(1),
+        panicle_length: gmode === 'loose' || !plenRes ? null : { cm: plenRes.cm != null ? Math.round(plenRes.cm * 100) / 100 : null, px: Math.round(plenRes.px * k * 10) / 10,
+          px_per_cm: plenRes.pxcm ? Math.round(plenRes.pxcm * k * 10) / 10 : null, neck: { x: P(plenRes.neck.x), y: P(plenRes.neck.y), src: plenRes.neckSrc },
+          tip: { x: P(plenRes.tip.x), y: P(plenRes.tip.y), src: plenRes.tipSrc }, scale_src: plenRes.scaleSrc },
         before: { note: 'automatic points as first found', points: auto.map(p => ({ x: P(p.x), y: P(p.y) })) },
         after: { points: auto.filter(p => !p.off).map(p => pt(p, 'auto')).concat(added.map(p => pt(p, 'added'))) },
         removed: auto.filter(p => p.off).map(p => ({ x: P(p.x), y: P(p.y) }))
@@ -2410,9 +2675,9 @@ function makeCounter(pre, fixedMode) {
     const csv = gmode === 'loose'
       ? ['자원번호,반복,종자수,자동,더함,뺌,메모,날짜시각'].concat(log.map(r =>
           [q(r.acc || ''), r.rep || '', r.total, r.auto, r.add, r.off, q(r.label), r.date || r.time].join(','))).join('\n')
-      : ['자원번호,반복,립수,자동,더함,뺌,나누기정도,방식,1차지경수,지경별립수(아래부터),지경미배정,메모,날짜시각'].concat(log.map(r =>
+      : ['자원번호,반복,립수,자동,더함,뺌,나누기정도,방식,1차지경수,지경별립수(아래부터),지경미배정,수장cm,메모,날짜시각'].concat(log.map(r =>
       [q(r.acc || ''), r.rep || '', r.total, r.auto, r.add, r.off, r.sens, r.bmode === 'loose' ? '흩은낟알' : (r.bmode === 'manual' ? '이삭-지경직접' : '이삭-지경자동'), (r.branches || []).length,
-       q((r.branches || []).join('|')), r.unassigned || 0, q(r.label), r.date || r.time].join(','))).join('\n');
+       q((r.branches || []).join('|')), r.unassigned || 0, r.plen != null ? r.plen : '', q(r.label), r.date || r.time].join(','))).join('\n');
     if (navigator.clipboard && navigator.clipboard.writeText)
       navigator.clipboard.writeText(csv).then(() => msg('CSV를 복사했어요. 엑셀이나 메모에 붙여넣기 하세요.'), () => msg('복사가 막혀 있어요. 기록 표를 길게 눌러 직접 복사해 주세요.'));
     else msg('복사가 막혀 있어요. 기록 표를 길게 눌러 직접 복사해 주세요.');
