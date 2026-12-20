@@ -245,7 +245,7 @@ body.has-act { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 200px); }
     </div>
     <p class="hint" id="trainmsg" aria-live="polite"></p>
   </section>
-  <p class="ver">베타 테스트 버전 0.15 (2026-12-15) · 자동 측정은 시험 단계라, 중요한 값은 확대해서 확인한 뒤 저장하세요.</p>
+  <p class="ver">베타 테스트 버전 0.16 (2026-12-20) · 자동 측정은 시험 단계라, 중요한 값은 확대해서 확인한 뒤 저장하세요.</p>
   </section>
 
 
@@ -407,8 +407,16 @@ body.has-act { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 200px); }
         <button type="button" id="gplenscale">1cm 직접 지정</button>
         <button type="button" id="gplenauto">자동으로 되돌리기</button>
       </div>
+      <div class="row">
+        <div class="seg" role="group" aria-label="촬영 방식">
+          <button type="button" id="gplenmodeg" aria-pressed="true">일반 촬영</button>
+          <button type="button" id="gplenmodef" aria-pressed="false">고정 촬영대</button>
+        </div>
+        <button type="button" id="gplenreset">보정값 초기화</button>
+      </div>
+      <p class="hint" id="gplenscaleinfo">1 cm: 사진을 고르면 찾아요.</p>
       <label class="check"><input type="checkbox" id="gplenshow" checked> 사진에 수장 선 보기</label>
-      <p class="hint">이삭목은 판에 그은 기준선과 주축이 만나는 점, 끝은 주축 맨 위 립의 끝(까락 제외)이에요. 그 사이를 이삭을 따라 잰 길이예요. 1 cm는 흰 사각형의 세로 길이로 맞추고, 사각형이 안 보이면 마지막으로 찾은 값을 써요. 실측과 비교하는 중이라 값은 참고용이에요.</p>
+      <p class="hint">이삭목은 판에 그은 기준선과 주축이 만나는 점, 끝은 주축 맨 위 립의 끝(까락 제외)이에요. 그 사이를 이삭을 따라 잰 길이예요. 1 cm는 흰 사각형의 세로 길이로 맞춰요. <b>일반 촬영</b>은 사진마다 그 사진의 흰 사각형만 쓰고(못 찾으면 cm 값을 내지 않음), <b>고정 촬영대</b>는 같은 높이에서 찍는 동안(앱을 닫기 전까지 한 세션) 찾은 값들의 중앙값(최근 30장)을 써요. "보정값 초기화"는 세션을 비우고 이 사진에서 직접 지정한 1 cm도 지워요. 실측과 비교하는 중이라 값은 참고용이에요.</p>
     </section>
 
 
@@ -663,6 +671,12 @@ body.has-act { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 200px); }
         <button type="button" data-qtool="drop" aria-pressed="false">낟알 빼기</button>
         <button type="button" data-qtool="add" aria-pressed="false">낟알 더하기</button>
       </div>
+      <div class="row">
+        <div class="seg" role="group" aria-label="촬영 방식">
+          <button type="button" id="qmodeg" aria-pressed="true">일반 촬영</button>
+          <button type="button" id="qmodef" aria-pressed="false">고정 촬영대</button>
+        </div>
+      </div>
       <p class="hint" id="qstep">사진을 고르면 순서를 안내할게요.</p>
       <div class="gstage" id="qstage">
         <canvas id="qview" width="900" height="600" aria-label="립형을 재는 종자 사진"></canvas>
@@ -674,7 +688,7 @@ body.has-act { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 200px); }
           <button type="button" data-qzoom="3" aria-pressed="false">3×</button>
         </div>
         <button id="qroiclear" type="button">범위 전체로</button>
-        <button id="qscaleclear" type="button">1cm 다시</button>
+        <button id="qscaleclear" type="button">보정값 초기화</button>
       </div>
 
       <section class="card" aria-live="polite">
@@ -732,6 +746,7 @@ body.has-act { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 200px); }
           <li>① 범위: 낟알이 있는 영역의 두 모서리를 탭하세요(테이프·라벨·색 사각형이 빠지게). 지정하지 않으면 사진 전체를 봐요. 범위 테두리에 걸린 낟알은 빼요.</li>
           <li>② 배경: 낟알이 없는 바탕을 한 번 탭하세요. 그 색과 다른 것을 낟알로 봐요.</li>
           <li>③ 1cm: 1cm 색 사각형을 탭하면 크기를 자동으로 재요. 여러 사각형을 차례로 탭하면 평균을 써요. 사각형 크기가 정확하지 않으면 "1cm 두 점"으로 자 눈금 두 곳을 탭하세요. 노란 사각형처럼 테이프와 색이 같은 것은 피하세요.</li>
+          <li>촬영 방식: <b>일반 촬영</b>은 사진마다 그 사진에서 1 cm를 다시 재요. 다음 사진은 앞에서 탭한 사각형 자리에서 사각형을 자동으로 다시 재고, 못 재면 mm 값을 내지 않아요(두 점 지정은 사진마다 다시 해야 해요). 사진 크기가 같아도 앞 사진의 1 cm 숫자를 그대로 쓰지 않아요. <b>고정 촬영대</b>는 같은 높이에서 찍는 동안(앱을 닫기 전까지 한 세션) 잰 값들의 중앙값(최근 30장)을 써요. "보정값 초기화"는 이 사진의 1 cm와 세션 값을 지워요.</li>
           <li>립장 = Feret(가장 긴 캘리퍼 길이), 립폭 = MinFeret(가장 좁은 캘리퍼 폭), 장폭비 = Feret ÷ MinFeret로, ImageJ의 Feret 측정과 같은 정의예요.</li>
           <li>두 립이 붙은 덩어리는 넓이로 개수만 세고 립형 평균에서는 빼요("필터 설정"에서 나눠서 재기를 켤 수 있어요). 범위 경계에 걸린 낟알, 작은 조각, 모양이 매끈하지 않은 것은 자동으로 빼고, 남은 먼지나 껍질은 "낟알 빼기"로 탭해서 빼세요.</li>
           <li>100립 사진(J25002)으로 확인했을 때 개수는 100개로 맞았고, 낟알별 Feret·MinFeret는 별도 계산과 1픽셀 안에서 같았어요. 1cm 사각형끼리는 크기가 2~5% 달라서, 이 차이가 mm 값의 오차가 될 수 있어요.</li>
@@ -828,7 +843,7 @@ body.has-act { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 200px); }
 <script>
 // ---- 0.12 training data: photo + final points kept on this phone (IndexedDB), sent only as a zip the user shares ----
 window.TrainStore = (function () {
-  const DB = 'pgbl-train', OS = 'items', ON = 'rice-train-on', VER = '0.15';
+  const DB = 'pgbl-train', OS = 'items', ON = 'rice-train-on', VER = '0.16';
   let dbp = null;
   function db() {
     if (!dbp) dbp = new Promise((res, rej) => {
@@ -1910,6 +1925,79 @@ function watershed(s, markers, m, W, H) {
   return lab;
 }
 
+// ---- 0.16 scale management ---------------------------------------------------------------------
+// general : every photo is calibrated on its own pixels; a value from an earlier photo is never reused,
+//           even when the photo size is the same.
+// fixed   : camera rig at a fixed height. Values read on the photos of ONE session are pooled and the
+//           median of the last 30 is applied. A session lives in sessionStorage, so it ends when the app is
+//           closed; it also ends on "reset", on a mode change, or when a photo of another size arrives.
+// All values are original-photo pixels per cm. Records and training labels get resolve()'s result.
+const ScaleMgr = (function () {
+  const MODE_KEY = t => 'pgbl-scale-mode-' + t, SES_KEY = t => 'pgbl-scale-session-' + t, MAXN = 30;
+  const read = (st, k, d) => { try { const v = JSON.parse(st.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const write = (st, k, v) => { try { if (v == null) st.removeItem(k); else st.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const r1 = v => v == null ? null : Math.round(v * 10) / 10;
+  const median = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+  let tokN = 0;
+  return {
+    NAMES: { general: '일반 촬영', fixed: '고정 촬영대' },
+    METHOD: { box_auto: '흰 사각형 자동', square_tap: '색 사각형 탭', square_auto: '색 사각형 자동 재측정', two_points: '두 점 지정',
+      manual: '직접 지정', session_median: '세션 중앙값', none: '없음' },
+    token() { return Date.now().toString(36) + '-' + (++tokN); },
+    make(tool) {
+      const api = {
+        mode() { return read(localStorage, MODE_KEY(tool), 'general') === 'fixed' ? 'fixed' : 'general'; },
+        setMode(m) { write(localStorage, MODE_KEY(tool), m === 'fixed' ? 'fixed' : 'general'); write(sessionStorage, SES_KEY(tool), null); },
+        session() { return read(sessionStorage, SES_KEY(tool), null); },
+        reset() { write(sessionStorage, SES_KEY(tool), null); },
+        // one photo: tok = id of this photo load, size = 'WxH' of the original photo,
+        // det = value read on this photo (null if none), method = how it was read, manual = value the user set on this photo
+        resolve({ tok, size, det, method, manual }) {
+          const mode = api.mode();
+          const out = { mode, detected_px_per_cm: r1(det), detected_method: det ? method : null, applied_px_per_cm: null,
+            method: 'none', valid: false, session_id: null, session_n: 0, note: '' };
+          if (mode === 'general') {
+            if (manual) { out.applied_px_per_cm = r1(manual); out.method = 'manual'; }
+            else if (det) { out.applied_px_per_cm = r1(det); out.method = method; }
+            else out.note = '이 사진에서 1 cm를 찾지 못했어요. 일반 촬영에서는 이전 사진 값을 쓰지 않아요.';
+          } else {
+            let s = read(sessionStorage, SES_KEY(tool), null);
+            if (s && s.size !== size) { out.note = '사진 크기가 달라 새 세션을 시작했어요. '; s = null; }
+            if (!s) s = { id: 'S' + Date.now().toString(36), started: new Date().toISOString(), size, values: [] };
+            s.values = s.values.filter(v => v.tok !== tok);
+            const own = manual || det;
+            if (manual) s.values = [];                       // manual = the rig was re-calibrated: start over from it
+            if (own) s.values.push({ tok, v: own, m: manual ? 'manual' : method });
+            s.values = s.values.slice(-MAXN);
+            write(sessionStorage, SES_KEY(tool), s);
+            out.session_id = s.id; out.session_n = s.values.length;
+            if (manual) { out.applied_px_per_cm = r1(manual); out.method = 'manual'; }
+            else if (s.values.length) { out.applied_px_per_cm = r1(median(s.values.map(v => v.v))); out.method = 'session_median'; }
+            else out.note += '이 세션에 아직 1 cm 값이 없어요. 1 cm를 지정해 주세요.';
+          }
+          out.valid = out.applied_px_per_cm != null && out.applied_px_per_cm > 0;
+          return out;
+        },
+        // drop this photo's own value from the session (used when the user resets this photo)
+        forget(tok) { const s = read(sessionStorage, SES_KEY(tool), null); if (!s) return; s.values = s.values.filter(v => v.tok !== tok); write(sessionStorage, SES_KEY(tool), s); },
+        describe(r) {
+          if (!r) return '';
+          const det = r.detected_px_per_cm != null ? '이 사진 ' + r.detected_px_per_cm + ' 픽셀(' + (ScaleMgr.METHOD[r.detected_method] || r.detected_method) + ')' : '이 사진에서 못 찾음';
+          const app = r.valid ? '적용 1 cm = ' + r.applied_px_per_cm + ' 픽셀 · ' + (ScaleMgr.METHOD[r.method] || r.method) +
+            (r.mode === 'fixed' ? ' (세션 ' + r.session_n + '장)' : '') : '적용 스케일 없음 → mm·cm 값을 확정하지 않아요';
+          return ScaleMgr.NAMES[r.mode] + ' · ' + det + ' · ' + app + (r.note ? ' · ' + r.note : '');
+        }
+      };
+      return api;
+    }
+  };
+})();
+// training labels / logs: the same shape everywhere
+function scaleRecord(r) {
+  return r ? { mode: r.mode, detected_px_per_cm: r.detected_px_per_cm, detected_method: r.detected_method, applied_px_per_cm: r.applied_px_per_cm,
+    method: r.method, valid: r.valid, session_id: r.session_id, session_n: r.session_n, units: 'original photo pixels per cm' } : null;
+}
+
 function makeCounter(pre, fixedMode) {
   const WORK = 1800;           // working long side; counting rule was tuned at this size
   const BASE_MD = 7;           // grain spacing at WORK size
@@ -2106,7 +2194,8 @@ function makeCounter(pre, fixedMode) {
   // length: shortest path through plant pixels from neck to tip (A*), sampled every ~12 full-res px
   // scale : white box, vertical side = 1 cm; else the last value found (same camera height)
   const hasPlen = !!$('gplencard');
-  const PXCM_KEY = 'rice-panicle-pxcm-orig';
+  const SM = ScaleMgr.make('panicle');
+  try { localStorage.removeItem('rice-panicle-pxcm-orig'); } catch (e) {}   // 0.15 cache, replaced by ScaleMgr
   let PL = null, plenRes = null, plenTimer = 0, plenMode = null, plenScalePts = [], plenKey = '';
   let plenManual = { neck: null, tip: null, pxcm: null };
 
@@ -2209,18 +2298,16 @@ function makeCounter(pre, fixedMode) {
         let bd2 = Infinity; path.forEach((p, k) => { const e = Math.abs(a * p.x + b - p.y); if (e < bd2) { bd2 = e; neckI = k; } });
       }
     }
-    // scale
+    // scale: this photo's own reading only; which value is applied is decided by ScaleMgr (plenScale)
     const k = lastImg ? lastImg.naturalWidth / W : 1, sq = findScale(d);
-    // camera height is fixed, so use the median of the last 30 white-box readings (one reading is +-1 px noisy)
-    let hist = []; try { hist = JSON.parse(localStorage.getItem(PXCM_KEY) || '[]'); if (!Array.isArray(hist)) hist = []; } catch (e) { hist = []; }
-    if (sq) { hist.push(sq.h * k); hist = hist.slice(-30); try { localStorage.setItem(PXCM_KEY, JSON.stringify(hist)); } catch (e) {} }
-    let pxcm = null, pxSrc = '';
-    if (hist.length) {
-      const sorted = hist.slice().sort((a, b) => a - b), med = sorted[sorted.length >> 1];
-      pxcm = med / k;
-      pxSrc = (sq ? '흰 사각형' : '이 사진엔 흰 사각형이 안 보여 이전 값') + ' (최근 ' + hist.length + '장 중앙값, 1 cm = ' + pxcm.toFixed(1) + ' 픽셀)';
-    }
-    PL = { plant, neckI, path, pxcm, pxSrc, sq };
+    PL = { plant, neckI, path, sq, k, tok: ScaleMgr.token(), size: lastImg ? lastImg.naturalWidth + 'x' + lastImg.naturalHeight : W + 'x' + H,
+      det: sq ? sq.h * k : null };
+    plenScale();
+  }
+  function plenScale() {                                   // resolve the 1 cm for this photo -> PL.scale, PL.pxcm (working px)
+    if (!PL) return;
+    PL.scale = SM.resolve({ tok: PL.tok, size: PL.size, det: PL.det, method: 'box_auto', manual: plenManual.pxcm ? plenManual.pxcm * PL.k : null });
+    PL.pxcm = PL.scale.valid ? PL.scale.applied_px_per_cm / PL.k : null;
   }
   function stemDir(neck, neckI) {
     const f = plF(), path = PL.path; let acc = 0, j = neckI;
@@ -2281,9 +2368,9 @@ function makeCounter(pre, fixedMode) {
     const step = Math.max(2, Math.round(12 * f)); let L = 0, last = route[0];
     for (let i = step; i < route.length; i += step) { L += Math.hypot(route[i].x - last.x, route[i].y - last.y); last = route[i]; }
     L += Math.hypot(route[route.length - 1].x - last.x, route[route.length - 1].y - last.y);
-    const pxcm = plenManual.pxcm || PL.pxcm;
+    const pxcm = PL.pxcm;                                     // null when the scale is not valid -> no cm value
     plenRes = { neck, tip, route, px: L, pxcm, cm: pxcm ? L / pxcm : null,
-      neckSrc: plenManual.neck ? 'manual' : 'line', tipSrc: plenManual.tip ? 'manual' : 'apex', scaleSrc: plenManual.pxcm ? 'manual' : (PL.sq ? 'box' : (PL.pxcm ? 'saved' : 'none')) };
+      neckSrc: plenManual.neck ? 'manual' : 'line', tipSrc: plenManual.tip ? 'manual' : 'apex' };
   }
   function showPlen() {
     if (!hasPlen) return;
@@ -2297,8 +2384,10 @@ function makeCounter(pre, fixedMode) {
     else if (!PL) t = '주축을 찾지 못해 수장을 잴 수 없어요.';
     else if (!r) t = (PL.neckI < 0 && !plenManual.neck) ? '판에 그은 이삭목 기준선을 찾지 못했어요. "이삭목 직접 찍기"로 지정해 주세요.' : '수장을 재지 못했어요. 이삭목이나 끝을 직접 찍어 보세요.';
     else t = '이삭목: ' + (r.neckSrc === 'manual' ? '직접 찍음' : '기준선') + ' · 끝: ' + (r.tipSrc === 'manual' ? '직접 찍음' : '맨 위 립') +
-      ' · 1 cm: ' + (r.scaleSrc === 'manual' ? '직접 지정 (' + r.pxcm.toFixed(1) + ' 픽셀)' : r.scaleSrc === 'none' ? '모름 → 픽셀로 표시' : PL.pxSrc);
+      (r.cm == null ? ' · 1 cm가 없어 픽셀로만 표시' : '');
     $('gplendetail').textContent = t;
+    const md = SM.mode(); $('gplenmodeg').setAttribute('aria-pressed', String(md === 'general')); $('gplenmodef').setAttribute('aria-pressed', String(md === 'fixed'));
+    $('gplenscaleinfo').textContent = PL && PL.scale ? '1 cm: ' + SM.describe(PL.scale) : '1 cm: ' + ScaleMgr.NAMES[md] + ' · 사진을 고르면 찾아요.';
     ['neck', 'tip', 'scale'].forEach(m => $('gplen' + m).setAttribute('aria-pressed', String(plenMode === m)));
   }
   function schedulePlen(force) {
@@ -2314,7 +2403,12 @@ function makeCounter(pre, fixedMode) {
     $('gplenneck').addEventListener('click', () => setPM('neck'));
     $('gplentip').addEventListener('click', () => setPM('tip'));
     $('gplenscale').addEventListener('click', () => setPM('scale'));
-    $('gplenauto').addEventListener('click', () => { plenManual = { neck: null, tip: null, pxcm: null }; plenMode = null; plenScalePts = []; schedulePlen(true); });
+    $('gplenauto').addEventListener('click', () => { plenManual = { neck: null, tip: null, pxcm: null }; plenMode = null; plenScalePts = []; plenScale(); schedulePlen(true); });
+    const setSM = m => { if (SM.mode() === m) return; SM.setMode(m); plenManual.pxcm = null; plenScale(); schedulePlen(true); showPlen(); };
+    $('gplenmodeg').addEventListener('click', () => setSM('general'));
+    $('gplenmodef').addEventListener('click', () => setSM('fixed'));
+    $('gplenreset').addEventListener('click', () => { SM.reset(); plenManual.pxcm = null; plenMode = plenMode === 'scale' ? null : plenMode; plenScalePts = []; plenScale(); schedulePlen(true); showPlen();
+      $('gplendetail').textContent = '보정값을 초기화했어요. ' + (SM.mode() === 'fixed' ? '이 세션의 1 cm 값을 모두 지웠어요.' : '이 사진에서 직접 지정한 1 cm를 지웠어요.'); });
     $('gplenshow').addEventListener('change', () => draw(true));
   }
 
@@ -2494,7 +2588,7 @@ function makeCounter(pre, fixedMode) {
         plenScalePts.push({ x, y });
         if (plenScalePts.length === 2) { const d = Math.hypot(plenScalePts[1].x - plenScalePts[0].x, plenScalePts[1].y - plenScalePts[0].y);
           if (d < 5) { plenScalePts = [plenScalePts[0]]; draw(true); return; }
-          plenManual.pxcm = d; plenScalePts = []; plenMode = null; }
+          plenManual.pxcm = d; plenScalePts = []; plenMode = null; plenScale(); }
       } else { plenManual[plenMode] = { x, y }; plenMode = null; }
       schedulePlen(true); showPlen(); draw(true); return;
     }
@@ -2637,6 +2731,7 @@ function makeCounter(pre, fixedMode) {
     log.unshift({ acc: id.acc, rep: id.rep, date: stamp(d),  label: $('glabel').value.trim(), total: c.total, auto: c.auto, add: c.add, off: c.off,
       sens: +$('gsens').value, bmode: gmode === 'loose' ? 'loose' : bmode, branches: per.slice(1), unassigned: per[0],
       plen: gmode !== 'loose' && plenRes && plenRes.cm != null ? Math.round(plenRes.cm * 10) / 10 : null,
+      scale: gmode !== 'loose' && PL ? scaleRecord(PL.scale) : undefined,
       time: d.toLocaleDateString('ko-KR', { month: '2-digit', day: '2-digit' }) + ' ' + d.toTimeString().slice(0, 5) });
     msg(saveLog() ? '저장했어요 (' + (id.acc || '자원번호 없음') + ' 반복 ' + id.rep + '). 기록은 이 기기에만 남아요.' : '저장이 막혀 있어 앱을 닫으면 기록이 사라져요.');
     if (lastImg) {
@@ -2651,8 +2746,9 @@ function makeCounter(pre, fixedMode) {
         class_counts: kc,
         branch_mode: gmode === 'loose' ? null : bmode, branches: gmode === 'loose' ? null : per.slice(1),
         panicle_length: gmode === 'loose' || !plenRes ? null : { cm: plenRes.cm != null ? Math.round(plenRes.cm * 100) / 100 : null, px: Math.round(plenRes.px * k * 10) / 10,
-          px_per_cm: plenRes.pxcm ? Math.round(plenRes.pxcm * k * 10) / 10 : null, neck: { x: P(plenRes.neck.x), y: P(plenRes.neck.y), src: plenRes.neckSrc },
-          tip: { x: P(plenRes.tip.x), y: P(plenRes.tip.y), src: plenRes.tipSrc }, scale_src: plenRes.scaleSrc },
+          px_per_cm: PL && PL.scale && PL.scale.valid ? PL.scale.applied_px_per_cm : null, neck: { x: P(plenRes.neck.x), y: P(plenRes.neck.y), src: plenRes.neckSrc },
+          tip: { x: P(plenRes.tip.x), y: P(plenRes.tip.y), src: plenRes.tipSrc } },
+        scale: gmode === 'loose' || !PL ? null : scaleRecord(PL.scale),
         before: { note: 'automatic points as first found', points: auto.map(p => ({ x: P(p.x), y: P(p.y) })) },
         after: { points: auto.filter(p => !p.off).map(p => pt(p, 'auto')).concat(added.map(p => pt(p, 'added'))) },
         removed: auto.filter(p => p.off).map(p => ({ x: P(p.x), y: P(p.y) }))
@@ -2675,9 +2771,11 @@ function makeCounter(pre, fixedMode) {
     const csv = gmode === 'loose'
       ? ['자원번호,반복,종자수,자동,더함,뺌,메모,날짜시각'].concat(log.map(r =>
           [q(r.acc || ''), r.rep || '', r.total, r.auto, r.add, r.off, q(r.label), r.date || r.time].join(','))).join('\n')
-      : ['자원번호,반복,립수,자동,더함,뺌,나누기정도,방식,1차지경수,지경별립수(아래부터),지경미배정,수장cm,메모,날짜시각'].concat(log.map(r =>
+      : ['자원번호,반복,립수,자동,더함,뺌,나누기정도,방식,1차지경수,지경별립수(아래부터),지경미배정,수장cm,메모,날짜시각,촬영모드,스케일방식,검출1cm픽셀(원본),적용1cm픽셀(원본)'].concat(log.map(r =>
       [q(r.acc || ''), r.rep || '', r.total, r.auto, r.add, r.off, r.sens, r.bmode === 'loose' ? '흩은낟알' : (r.bmode === 'manual' ? '이삭-지경직접' : '이삭-지경자동'), (r.branches || []).length,
-       q((r.branches || []).join('|')), r.unassigned || 0, r.plen != null ? r.plen : '', q(r.label), r.date || r.time].join(','))).join('\n');
+       q((r.branches || []).join('|')), r.unassigned || 0, r.plen != null ? r.plen : '', q(r.label), r.date || r.time,
+       r.scale ? ScaleMgr.NAMES[r.scale.mode] : '', r.scale ? (ScaleMgr.METHOD[r.scale.method] || r.scale.method) : '',
+       r.scale && r.scale.detected_px_per_cm != null ? r.scale.detected_px_per_cm : '', r.scale && r.scale.applied_px_per_cm != null ? r.scale.applied_px_per_cm : ''].join(','))).join('\n');
     if (navigator.clipboard && navigator.clipboard.writeText)
       navigator.clipboard.writeText(csv).then(() => msg('CSV를 복사했어요. 엑셀이나 메모에 붙여넣기 하세요.'), () => msg('복사가 막혀 있어요. 기록 표를 길게 눌러 직접 복사해 주세요.'));
     else msg('복사가 막혀 있어요. 기록 표를 길게 눌러 직접 복사해 주세요.');
@@ -3211,6 +3309,16 @@ function classifyGrains(grains, pxPerMm, o) {
   const V = makeViewer('qview', 'qstage', 'data-qzoom', 3000);
   let tool = 'roi', roi = null, roiPts = [], bg = null, bgPt = null, squares = [], twoPts = [], pxPerCm = null;
   let res = null, cls = null, dropped = new Set(), busy = false, addPts = [], fileName = '';
+  const SMq = ScaleMgr.make('batch');
+  let scaleTok = null, scaleRes = null, detW = null, detMethod = null;   // detW = 1 cm read on THIS photo (working px)
+  // decide the 1 cm for this photo (general: only its own reading; fixed: session median) -> pxPerCm (working px) or null
+  function applyScale() {
+    if (!V.img) { pxPerCm = null; scaleRes = null; showScale(); return; }
+    const k = V.img.naturalWidth / V.W;
+    scaleRes = SMq.resolve({ tok: scaleTok, size: V.img.naturalWidth + 'x' + V.img.naturalHeight, det: detW ? detW * k : null, method: detMethod, manual: null });
+    pxPerCm = scaleRes.valid ? scaleRes.applied_px_per_cm / k : null;
+    showScale();
+  }
   const FDEF = { relLow: 0.5, relHigh: 1.6, minSol: 0.9, minMm2: 3, maxMm2: 50, split: false };
   let F = Object.assign({}, FDEF);
   try { Object.assign(F, JSON.parse(localStorage.getItem('rice-batch-filter') || '{}')); } catch (e) {}
@@ -3236,7 +3344,13 @@ function classifyGrains(grains, pxPerMm, o) {
     { h: '1cm 픽셀', csvh: '1cm픽셀', show: r => r.pxPerCm.toFixed(1), num: true, csv: r => r.pxPerCm.toFixed(1) },
     { h: '메모', show: r => r.label || '' },
     { h: '사진', csvh: '사진파일', show: r => r.file || '' },
-    { h: '시각', csvh: '날짜시각', show: r => r.time, csv: r => r.date }
+    { h: '시각', csvh: '날짜시각', show: r => r.time, csv: r => r.date },
+    { h: '촬영 모드', csvh: '촬영모드', show: r => r.scale ? ScaleMgr.NAMES[r.scale.mode] || r.scale.mode : '–', csv: r => r.scale ? csvq(ScaleMgr.NAMES[r.scale.mode] || r.scale.mode) : '' },
+    { h: '스케일 방식', csvh: '스케일방식', show: r => r.scale ? ScaleMgr.METHOD[r.scale.method] || r.scale.method : '–', csv: r => r.scale ? csvq(ScaleMgr.METHOD[r.scale.method] || r.scale.method) : '' },
+    { h: '검출 1cm', csvh: '검출1cm픽셀(원본)', show: r => r.scale && r.scale.detected_px_per_cm != null ? String(r.scale.detected_px_per_cm) : '–', num: true,
+      csv: r => r.scale && r.scale.detected_px_per_cm != null ? r.scale.detected_px_per_cm : '' },
+    { h: '적용 1cm', csvh: '적용1cm픽셀(원본)', show: r => r.scale && r.scale.applied_px_per_cm != null ? String(r.scale.applied_px_per_cm) : '–', num: true,
+      csv: r => r.scale && r.scale.applied_px_per_cm != null ? r.scale.applied_px_per_cm : '' }
   ], '저장한 립형이 여기에 쌓여요.');
 
   const stepText = {
@@ -3341,7 +3455,9 @@ function classifyGrains(grains, pxPerMm, o) {
     warn(cls.stuck.length > S.length * 0.2 ? '붙은 낟알이 많아요. 낟알을 더 떨어지게 펼쳐 찍으면 더 많이 잴 수 있어요.' : '');
   }
   function showScale() {
-    $('qscaleinfo').textContent = pxPerCm ? '1cm = ' + pxPerCm.toFixed(1) + ' 픽셀' + (squares.length > 1 ? ' (사각형 ' + squares.length + '개 평균: ' + squares.map(s => s.side.toFixed(1)).join(', ') + ')' : squares.length ? ' (사각형 1개)' : ' (두 점)') : '1cm: 지정 안 됨';
+    const md = SMq.mode(); $('qmodeg').setAttribute('aria-pressed', String(md === 'general')); $('qmodef').setAttribute('aria-pressed', String(md === 'fixed'));
+    const own = squares.length > 1 ? ' [사각형 ' + squares.length + '개 평균: ' + squares.map(q => q.side.toFixed(1)).join(', ') + ' 화면 픽셀]' : '';
+    $('qscaleinfo').textContent = scaleRes ? '1 cm: ' + SMq.describe(scaleRes) + own : '1 cm: ' + ScaleMgr.NAMES[md] + ' · 지정 안 됨';
   }
 
   function draw() {
@@ -3381,7 +3497,8 @@ function classifyGrains(grains, pxPerMm, o) {
     if (files.length > 1) {
       files.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
       queue = files; $('qbatch').hidden = false; $('qbatchlog').innerHTML = ''; $('qbatchmsg').textContent = '';
-      $('qbatchinfo').textContent = '사진 ' + files.length + '장을 골랐어요. 첫 사진(' + files[0].name + ')에서 ① 범위 ② 배경 ③ 1cm를 지정하고, 잘못 잡힌 낟알을 고친 뒤 "모두 재고 저장"을 누르세요. 나머지 ' + (files.length - 1) + '장은 같은 범위·배경 위치·1cm로 재요. 크기가 다른 사진은 건너뛰어요.';
+      $('qbatchinfo').textContent = '사진 ' + files.length + '장을 골랐어요. 첫 사진(' + files[0].name + ')에서 ① 범위 ② 배경 ③ 1cm를 지정하고, 잘못 잡힌 낟알을 고친 뒤 "모두 재고 저장"을 누르세요. 나머지 ' + (files.length - 1) + '장은 같은 범위·배경 위치로 재요. 1 cm는 ' +
+        (SMq.mode() === 'fixed' ? '고정 촬영대라 이 세션 값의 중앙값을 써요.' : '일반 촬영이라 사진마다 같은 자리의 사각형을 다시 재고, 못 재면 그 사진은 건너뛰어요(두 점 지정은 다시 잴 수 없어 건너뜀).') + ' 크기가 다른 사진도 건너뛰어요.';
       if ($('qbatchname').checked) { $('qacc').value = stem(files[0].name).slice(0, 40); $('qacc').dispatchEvent(new Event('input', { bubbles: true })); $('qacc').dispatchEvent(new Event('change', { bubbles: true })); }
     } else { queue = []; $('qbatch').hidden = true; }
     loadFile(files[0]);
@@ -3392,20 +3509,40 @@ function classifyGrains(grains, pxPerMm, o) {
       // same photo size = same camera set-up: keep the region, the background spot and the 1 cm scale
       const same = V.lastSize === V.W + 'x' + V.H;
       V.lastSize = V.W + 'x' + V.H;
-      if (!same) { roi = null; bg = null; bgPt = null; squares = []; twoPts = []; pxPerCm = null; }
+      if (!same) { roi = null; bg = null; bgPt = null; squares = []; twoPts = []; }
+      // 1 cm is never copied from the previous photo: read it again on THIS photo at the squares tapped before
+      pxPerCm = null; scaleTok = ScaleMgr.token(); detW = null; detMethod = null;
+      if (same && squares.length) {
+        const again = [];
+        for (const q of squares) {
+          if (!q.p || !q.col) continue;
+          const r = measureSquare(q.p); if (r.err) continue;
+          const c = rgbAt(q.p.x, q.p.y, 3);
+          if ((c[0] - q.col[0]) ** 2 + (c[1] - q.col[1]) ** 2 + (c[2] - q.col[2]) ** 2 > 1600) continue;   // not the same square colour
+          again.push(Object.assign(r, { p: q.p, col: q.col }));
+        }
+        squares = again;
+        if (again.length) { detW = again.reduce((x, y) => x + y.side, 0) / again.length; detMethod = 'square_auto'; }
+      }
+      twoPts = [];                                   // two tapped points cannot be re-read on a new photo
+      applyScale();
       ['qn', 'qns', 'qlen', 'qwid', 'qratio', 'qarea'].forEach(k => $(k).textContent = '–');
       if (!$('qlabel').value) $('qlabel').value = f.name.replace(/\.[^.]+$/, '').slice(0, 40);
       showScale(); draw();
       if (same && bgPt) {
         bg = rgbAt(bgPt.x, bgPt.y, 4); setTool('drop'); analyse(after);
-        $('qstatus').textContent = '앞 사진과 같은 범위·배경 위치·1cm로 바로 쟀어요. 다르면 다시 지정하세요.';
+        $('qstatus').textContent = '앞 사진과 같은 범위·배경 위치로 바로 쟀어요. ' + (pxPerCm ? '1 cm: ' + (ScaleMgr.METHOD[scaleRes.method] || scaleRes.method) + '.' : '이 사진의 1 cm를 정하지 못해 mm 값은 아직 없어요. ③ 사각형이나 두 점을 지정하세요.') + ' 다르면 다시 지정하세요.';
       } else { $('qstatus').textContent = '범위 → 배경 → 1cm 순서로 지정하세요.'; setTool('roi'); if (after) after(false); }
     }, () => { $('qstatus').textContent = '이 사진 형식을 열 수 없어요. JPG나 PNG로 다시 골라 주세요.'; if (after) after(false); });
   }
   $('qphoto').addEventListener('change', onPhoto);
   $('qgallery').addEventListener('change', onPhoto);
   $('qroiclear').addEventListener('click', () => { roi = null; roiPts = []; if (bg) analyse(); draw(); setTool(tool); });
-  $('qscaleclear').addEventListener('click', () => { squares = []; twoPts = []; pxPerCm = null; showScale(); summarise(); draw(); setTool('sq'); });
+  $('qscaleclear').addEventListener('click', () => { squares = []; twoPts = []; detW = null; detMethod = null; SMq.reset(); applyScale(); summarise(); draw(); setTool('sq');
+    $('qstatus').textContent = '보정값을 초기화했어요. ' + (SMq.mode() === 'fixed' ? '이 세션의 1 cm 값도 모두 지웠어요. ' : '') + '③ 1cm 사각형이나 두 점으로 다시 지정하세요.'; });
+  const setQMode = m => { if (SMq.mode() === m) return; SMq.setMode(m); applyScale(); if (res) summarise(); draw(); };
+  $('qmodeg').addEventListener('click', () => setQMode('general'));
+  $('qmodef').addEventListener('click', () => setQMode('fixed'));
 
   V.view.addEventListener('click', ev => {
     if (!V.data || busy) return;
@@ -3421,11 +3558,12 @@ function classifyGrains(grains, pxPerMm, o) {
       bgPt = p; bg = rgbAt(p.x, p.y, 4); analyse(); setTool(pxPerCm ? 'drop' : 'sq');
     } else if (tool === 'sq') {
       const s = measureSquare(p);
-      if (s.err) warn(s.err); else { warn(''); twoPts = []; squares.push(s); pxPerCm = squares.reduce((x, y) => x + y.side, 0) / squares.length; showScale(); summarise(); }
+      if (s.err) warn(s.err); else { warn(''); twoPts = []; s.p = p; s.col = rgbAt(p.x, p.y, 3); squares.push(s);
+        detW = squares.reduce((x, y) => x + y.side, 0) / squares.length; detMethod = 'square_tap'; applyScale(); summarise(); }
     } else if (tool === 'two') {
       if (twoPts.length >= 2) twoPts = [];
       twoPts.push(p);
-      if (twoPts.length === 2) { const d = Math.hypot(twoPts[1].x - twoPts[0].x, twoPts[1].y - twoPts[0].y); if (d > 5) { squares = []; pxPerCm = d; showScale(); summarise(); } }
+      if (twoPts.length === 2) { const d = Math.hypot(twoPts[1].x - twoPts[0].x, twoPts[1].y - twoPts[0].y); if (d > 5) { squares = []; detW = d; detMethod = 'two_points'; applyScale(); summarise(); } }
     } else if (tool === 'drop' && res) {
       let best = null, bd = 1e18;
       for (const g of (res.shown || res.grains)) { if (g.kind === 'edge') continue; const dd = (g.cx - p.x) ** 2 + (g.cy - p.y) ** 2; if (dd < bd) { bd = dd; best = g; } }
@@ -3454,7 +3592,7 @@ function classifyGrains(grains, pxPerMm, o) {
   function saveRecord(quiet) {
     if (!res || !res.stats) { if (!quiet) log.msg(!res ? '먼저 사진을 분석하세요.' : '1cm를 지정해야 저장할 수 있어요.'); return null; }
     const id = ids.get(), d = new Date();
-    const ok = log.add(Object.assign({ acc: id.acc, rep: id.rep, pxPerCm, filter: Object.assign({}, F), file: fileName, label: $('qlabel').value.trim(), date: stamp(d),
+    const ok = log.add(Object.assign({ acc: id.acc, rep: id.rep, pxPerCm, scale: scaleRecord(scaleRes), filter: Object.assign({}, F), file: fileName, label: $('qlabel').value.trim(), date: stamp(d),
       time: d.toLocaleDateString('ko-KR', { month: '2-digit', day: '2-digit' }) + ' ' + d.toTimeString().slice(0, 5) }, res.stats));
     const said = ok ? '저장했어요 (' + (id.acc || '자원번호 없음') + ' 반복 ' + id.rep + ').' : '저장이 막혀 있어 앱을 닫으면 기록이 사라져요.';
     log.msg(said);
@@ -3469,7 +3607,7 @@ function classifyGrains(grains, pxPerMm, o) {
         tool: 'grain_shape_batch', source_file: fileName, acc: id.acc, rep: id.rep, date: stamp(d), memo: $('qlabel').value.trim(),
         value: { count: res.stats.n, measured: res.stats.nm, length_mm: res.stats.len, width_mm: res.stats.wid, ratio: res.stats.ratio },
         total: res.stats.n, definition: 'Feret / MinFeret; hull = convex hull of each object',
-        px_per_cm: pxPerCm * k, filter: Object.assign({}, F),
+        px_per_cm: scaleRes && scaleRes.valid ? scaleRes.applied_px_per_cm : null, scale: scaleRecord(scaleRes), filter: Object.assign({}, F),
         roi: roi ? { x0: R1(roi.x0), y0: R1(roi.y0), x1: R1(roi.x1), y1: R1(roi.y1) } : null,
         background_point: bgPt ? { x: R1(bgPt.x), y: R1(bgPt.y) } : null,
         n_edited: dropped.size + addPts.length,
@@ -3506,9 +3644,10 @@ function classifyGrains(grains, pxPerMm, o) {
         const ok = await new Promise(r => loadFile(f, r));
         if (V.W + 'x' + V.H !== size0) {
           // a photo of another size wiped the set-up: put it back for the next photos
-          roi = keep.roi; bg = keep.bg; bgPt = keep.bgPt; squares = keep.squares; twoPts = keep.twoPts; pxPerCm = keep.pxPerCm; V.lastSize = size0; showScale();
+          roi = keep.roi; bg = keep.bg; bgPt = keep.bgPt; squares = keep.squares; twoPts = keep.twoPts; V.lastSize = size0;
           batchRow({ file: f.name, note: V.W ? '사진 크기가 달라 건너뜀' : '열 수 없음' }); skip++; continue; }
         if (!ok || !res) { batchRow({ file: f.name, note: '낟알을 찾지 못함' }); skip++; continue; }
+        if (!pxPerCm) { batchRow({ file: f.name, note: '1 cm 없음(mm 미확정): ' + (scaleRes && scaleRes.note ? scaleRes.note : '사각형을 다시 재지 못함') }); skip++; continue; }
       }
       const r = saveRecord(true);
       if (!r) { batchRow({ file: f.name, note: '잴 낟알 없음' }); skip++; continue; }
