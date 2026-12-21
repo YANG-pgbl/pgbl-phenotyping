@@ -1,5 +1,5 @@
 // Bump CACHE when any file changes so installed apps pick up the new version.
-const CACHE = 'rice-leaf-color-v28';
+const CACHE = 'rice-leaf-color-v33';
 const FILES = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
